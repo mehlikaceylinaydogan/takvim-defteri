@@ -47,7 +47,18 @@ local function catOf(k)
 end
 
 -- ---------- web ----------
+local lastUrl = {}
+-- keeps the last answer from Google on this computer, to help find problems (key and link are hidden)
+local function logReply(kind, m, r)
+  local f = io.open(V('SETTINGSPATH') .. V('Sk') .. '-son-cevap.txt', 'wb')
+  if not f then return end
+  local u = (lastUrl[m] or ''):gsub('/macros/s/[^/]+', '/macros/s/GIZLI'):gsub('k=[^&]*', 'k=GIZLI')
+  f:write(os.date('%Y-%m-%d %H:%M:%S') .. ' ' .. kind .. '\n' .. u .. '\n\n' .. (r or ''):sub(1, 6000))
+  f:close()
+end
+
 local function fetch(m, url)
+  lastUrl[m] = url
   SKIN:Bang('!SetOption', m, 'URL', url)
   SKIN:Bang('!EnableMeasure', m)
   SKIN:Bang('!UpdateMeasure', m)
@@ -64,6 +75,7 @@ end
 local function explain(r)
   if r:find('^ANAHTAR') then return L('ErrKey') end
   if r:find('^HATA') then return trim(r:sub(5)) end
+  if r:find('Bulunamad') or r:find('Not Found') or r:find('not found') then return L('ErrGone') end
   if r:find('<') then return L('ErrPerm') end
   return L('ErrOdd')
 end
@@ -255,6 +267,7 @@ function Draw()
   if url == '' then ci = L('ConnNone')
   elseif conn == 'ok' then ci = L('ConnOk'); cc = V('Berry')
   elseif conn == 'key' then ci = L('ConnKey'); cc = V('Red')
+  elseif conn == 'gone' then ci = L('ConnGone'); cc = V('Red')
   elseif conn == 'err' then ci = L('ConnErr'); cc = V('Red')
   elseif conn == 'net' then ci = L('ConnNet'); cc = V('Red')
   else ci = L('ConnTry') end
@@ -364,6 +377,7 @@ function SendDone()
   busy = false
   SKIN:Bang('!DisableMeasure', 'MeasureSend')
   local r = trim(SKIN:GetMeasure('MeasureSend'):GetStringValue())
+  logReply('ekle', 'MeasureSend', r)
   if r:find('^TAMAM') then
     status = L('Added')
     title = ''
@@ -378,6 +392,7 @@ function SendFail()
   if not busy then return end
   busy = false
   SKIN:Bang('!DisableMeasure', 'MeasureSend')
+  logReply('ekle: baglanti hatasi', 'MeasureSend', '')
   status = L('NoNet')
   Draw()
 end
@@ -393,7 +408,9 @@ function ListDone()
     conn = 'ok'
     if testing then status = L('ConnTested') end
   elseif r:find('^ANAHTAR') then conn = 'key'
+  elseif r:find('Bulunamad') or r:find('Not Found') or r:find('not found') then conn = 'gone'
   else conn = 'err' end
+  if conn ~= 'ok' then logReply('liste', 'MeasureList', r) end
   testing = false
   Draw()
 end

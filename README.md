@@ -61,6 +61,7 @@ A cute Rainmeter widget for Windows. Click the little calendar, type an event, p
 
 - **Kurulum penceresi kapanmıyorsa:** Ctrl + Shift + Esc ile Görev Yöneticisi'ni aç, *Rainmeter Skin Installer*'ı seçip **Görevi sonlandır**'a bas. Sonra sağ alttaki Rainmeter damla simgesine sağ tıklayıp **Refresh all** de.
 - **"Google izin vermedi" yazıyorsa:** dağıtımda Erişim **Herkes** olmalı ve bağlantı `/exec` ile bitmeli.
+- **"Bu Google bağlantısı artık yok" yazıyorsa:** dağıtım silinmiş ya da değişmiş. Apps Script'te **Dağıt › Yeni dağıtım** yap, yeni bağlantıyı widget'ta **Ayarlar › Yapıştır** ile değiştir.
 - **Kodu değiştirdiysen:** Apps Script'te **Dağıt › Dağıtımları yönet › Düzenle › Yeni sürüm** demen gerekir.
 - **Sadece takvimi kaldırmak:** takvime sağ tıkla → **Unload skin**.
 

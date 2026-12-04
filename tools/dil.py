@@ -39,6 +39,10 @@ STR = {
     # lua
     'ErrKey': ("anahtar tutmadı. Ayarlar'daki 1. adımdan kodu yeniden kur.", 'the key does not match. Set up the code again from step 1 in Settings.'),
     'ErrPerm': ('Google izin vermedi. Dağıtımda Erişim: Herkes seçili mi?', 'Google said no. Is Access set to Anyone in the deployment?'),
+    'ErrGone': ("bu Google bağlantısı artık yok. Google'da Dağıt › Yeni dağıtım yap, yeni bağlantıyı Ayarlar'dan yapıştır.",
+                'this Google link no longer exists. In Google, Deploy › New deployment, then paste the new link in Settings.'),
+    'ConnGone': ("Bu Google bağlantısı artık yok (silinmiş ya da değişmiş). Google'da Dağıt › Yeni dağıtım yap, yeni bağlantıyı 4. adımdaki gibi yapıştır.",
+                 'This Google link no longer exists (deleted or changed). In Google, Deploy › New deployment and paste the new link as in step 4.'),
     'ErrOdd': ('Google beklenmedik bir cevap verdi.', 'Google gave an unexpected answer.'),
     'NoAnswer': ('Google cevap vermedi. Bir daha dene.', 'Google did not answer. Try again.'),
     'Today': ('Bugün', 'Today'),
