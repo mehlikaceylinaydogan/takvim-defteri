@@ -7,6 +7,9 @@ local timeStr = ''
 local title = ''
 local busy = false
 local busyAt = 0
+local sendTries = 0
+local retryAt = nil
+local listTries = 0
 local lastList = 0
 local testing = false
 local conn = nil
@@ -55,6 +58,13 @@ local function logReply(kind, m, r)
   local u = (lastUrl[m] or ''):gsub('/macros/s/[^/]+', '/macros/s/GIZLI'):gsub('k=[^&]*', 'k=GIZLI')
   f:write(os.date('%Y-%m-%d %H:%M:%S') .. ' ' .. kind .. '\n' .. u .. '\n\n' .. (r or ''):sub(1, 6000))
   f:close()
+  -- short diary of the last answers
+  local g = io.open(V('SETTINGSPATH') .. V('Sk') .. '-gunluk.txt', 'a')
+  if g then
+    local short = (r or ''):match('<title>([^<]*)') or (r or ''):sub(1, 40):gsub('[\r\n]', ' ')
+    g:write(os.date('%Y-%m-%d %H:%M:%S') .. ' ' .. kind .. ': ' .. short .. '\n')
+    g:close()
+  end
 end
 
 local function fetch(m, url)
@@ -142,6 +152,11 @@ function Update()
     set('MiniDay', tostring(t.day))
     set('MiniMon', L('MI' .. t.month))
     Draw()
+  end
+  if busy and retryAt and now >= retryAt then
+    retryAt = nil
+    busyAt = now
+    fetch('MeasureSend', lastUrl.MeasureSend)
   end
   if busy and now - busyAt > 30 then
     busy = false
@@ -356,6 +371,7 @@ function Add()
   if title == '' then
     status = L('NeedTitle')
     Draw()
+    SKIN:Bang('!CommandMeasure', 'MeasureTitle', 'ExecuteBatch 1')
     return
   end
   local c = CATS[cat]
@@ -363,10 +379,14 @@ function Add()
   local url = V('ScriptURL')
   if url == '' then openTemplate(c, t); return end
   local nonce = tostring(os.time()) .. tostring(math.random(100000, 999999))
-  local full = url .. '?k=' .. enc(V('Key')) .. '&is=ekle&t=' .. enc(title) .. '&c=' .. c.k ..
-    '&d=' .. string.format('%04d-%02d-%02d', sy, sm, sd) .. '&s=' .. enc(t) .. '&u=' .. nonce
+  -- title goes as hex so the link stays plain; 'kat' because Google reserves the parameter name 'c'
+  local hex = title:gsub('.', function(ch) return string.format('%02x', ch:byte()) end)
+  local full = url .. '?k=' .. enc(V('Key')) .. '&is=ekle&th=' .. hex .. '&kat=' .. c.k ..
+    '&d=' .. string.format('%04d-%02d-%02d', sy, sm, sd) .. '&s=' .. t:gsub(':', '') .. '&u=' .. nonce
   busy = true
   busyAt = os.time()
+  sendTries = 0
+  retryAt = nil
   status = ''
   Draw()
   fetch('MeasureSend', full)
@@ -374,10 +394,20 @@ end
 
 function SendDone()
   if not busy then return end
-  busy = false
-  SKIN:Bang('!DisableMeasure', 'MeasureSend')
   local r = trim(SKIN:GetMeasure('MeasureSend'):GetStringValue())
   logReply('ekle', 'MeasureSend', r)
+  if not r:find('^TAMAM') then
+    -- Google sometimes answers with a passing error page: ask again (the script adds an event only once)
+    if retryAt then return end
+    if r:find('<') and sendTries < 3 then
+      sendTries = sendTries + 1
+      retryAt = os.time() + 2
+      return
+    end
+  end
+  busy = false
+  retryAt = nil
+  SKIN:Bang('!DisableMeasure', 'MeasureSend')
   if r:find('^TAMAM') then
     status = L('Added')
     title = ''
@@ -406,8 +436,14 @@ function ListDone()
       if d then items[#items + 1] = {d = d, tm = tm, k = k, t = tt} end
     end
     conn = 'ok'
+    listTries = 0
     if testing then status = L('ConnTested') end
   elseif r:find('^ANAHTAR') then conn = 'key'
+  elseif r:find('<') and listTries < 2 then
+    listTries = listTries + 1
+    lastList = os.time() - 595
+    logReply('liste', 'MeasureList', r)
+    return
   elseif r:find('Bulunamad') or r:find('Not Found') or r:find('not found') then conn = 'gone'
   else conn = 'err' end
   if conn ~= 'ok' then logReply('liste', 'MeasureList', r) end
@@ -451,6 +487,7 @@ function SaveURL()
   SKIN:Bang('!WriteKeyValue', 'Variables', 'ScriptURL', u, V('@') .. 'Variables.inc')
   set('ScriptURL', u)
   conn = nil
+  listTries = 0
   items = {}
   status = ''
   if u ~= '' then testing = true; RefreshList() end
@@ -461,6 +498,7 @@ function Test()
   if V('ScriptURL') == '' then status = L('NeedURL'); Draw(); return end
   conn = nil
   testing = true
+  listTries = 0
   RefreshList()
   Draw()
 end

@@ -24,12 +24,24 @@ function doGet(e) {
   }
 }
 
+// baslik, Turkce harfler bozulmasin diye onaltilik (hex) gelir
+function cozHex(h) {
+  var b = [];
+  for (var i = 0; i + 1 < h.length; i += 2) {
+    var v = parseInt(h.substr(i, 2), 16);
+    b.push(v > 127 ? v - 256 : v);
+  }
+  return Utilities.newBlob(b).getDataAsString('UTF-8');
+}
+
 function yaz(s) {
   return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.TEXT);
 }
 
 function ekle(p) {
-  var ad = String(p.t || '').trim().slice(0, 200);
+  var ad = String(p.th ? cozHex(p.th) : (p.t || '')).trim().slice(0, 200);
+  var saat = String(p.s || '');
+  if (/^\d{4}$/.test(saat)) saat = saat.slice(0, 2) + ':' + saat.slice(2);
   if (!ad) return 'HATA Baslik bos';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(p.d || '')) return 'HATA Tarih anlasilmadi';
   var kilit = LockService.getScriptLock();
@@ -40,14 +52,16 @@ function ekle(p) {
     if (p.u && onbellek.get('u' + p.u)) return 'TAMAM';
     var cal = CalendarApp.getDefaultCalendar();
     var tz = cal.getTimeZone();
-    var k = KAT[p.c] ? p.c : 'diger';
+    // 'c' Google'in kendine ayirdigi bir ad, bu yuzden kategori 'kat' ile gelir
+    var kat = p.kat || p.c;
+    var k = KAT[kat] ? kat : 'diger';
     var baslik = KAT[k].isaret + ' ' + ad;
     var gun = Utilities.parseDate(p.d + ' 12:00', Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
     var ev;
     if (k === 'dogum') {
       ev = cal.createAllDayEventSeries(baslik, gun, CalendarApp.newRecurrence().addYearlyRule());
-    } else if (/^\d{2}:\d{2}$/.test(p.s || '')) {
-      var bas = Utilities.parseDate(p.d + ' ' + p.s, tz, 'yyyy-MM-dd HH:mm');
+    } else if (/^\d{2}:\d{2}$/.test(saat)) {
+      var bas = Utilities.parseDate(p.d + ' ' + saat, tz, 'yyyy-MM-dd HH:mm');
       ev = cal.createEvent(baslik, bas, new Date(bas.getTime() + 3600000));
     } else {
       ev = cal.createAllDayEvent(baslik, gun);
