@@ -26,6 +26,7 @@ Takvim Defteri bu adımları tek yere topluyor: masaüstündeki minik takvime t�
 - 🏷️ **5 kategori**, Google'da her biri kendi renginde: 🎂 Doğum günü · ☕ Buluşma · 📚 Okul · 🩺 Randevu · ⭐ Diğer
 - 🔁 **Doğum günleri** her yıl kendiliğinden tekrarlar.
 - 👀 **Yaklaşan 4 etkinlik** widget'ın altında listelenir.
+- 🗑️ **Silme:** yaklaşan bir etkinliğin yanındaki **×**'e iki kez bas, Google Takvim'den de silinir.
 - 🎨 **5 pastel renk:** pembe, mavi, yeşil, sarı, lila (Ayarlar › Renk)
 - 🌍 **Dil:** Türkçe ya da English (Ayarlar › Dil)
 
@@ -62,6 +63,7 @@ A cute Rainmeter widget for Windows. Click the little calendar, type an event, p
 - **Kurulum penceresi kapanmıyorsa:** Ctrl + Shift + Esc ile Görev Yöneticisi'ni aç, *Rainmeter Skin Installer*'ı seçip **Görevi sonlandır**'a bas. Sonra sağ alttaki Rainmeter damla simgesine sağ tıklayıp **Refresh all** de.
 - **"Google izin vermedi" yazıyorsa:** dağıtımda Erişim **Herkes** olmalı ve bağlantı `/exec` ile bitmeli.
 - **"Bu Google bağlantısı artık yok" yazıyorsa:** dağıtım silinmiş ya da değişmiş. Apps Script'te **Dağıt › Yeni dağıtım** yap, yeni bağlantıyı widget'ta **Ayarlar › Yapıştır** ile değiştir.
+- **× (sil) işareti görünmüyorsa:** Google'daki kodun eski. **Ayarlar › Kodu aç** ile yeni kodu kopyala, Apps Script'e yapıştır, **Dağıt › Dağıtımları yönet › Düzenle › Yeni sürüm**.
 - **Kodu değiştirdiysen:** Apps Script'te **Dağıt › Dağıtımları yönet › Düzenle › Yeni sürüm** demen gerekir.
 - **Sadece takvimi kaldırmak:** takvime sağ tıkla → **Unload skin**.
 

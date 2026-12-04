@@ -18,6 +18,7 @@ function doGet(e) {
   if (p.k !== ANAHTAR) return yaz('ANAHTAR');
   try {
     if (p.is === 'ekle') return yaz(ekle(p));
+    if (p.is === 'sil') return yaz(sil(p));
     return yaz(liste());
   } catch (err) {
     return yaz('HATA ' + err.message);
@@ -74,6 +75,16 @@ function ekle(p) {
   }
 }
 
+function sil(p) {
+  var id = p.ih ? cozHex(p.ih) : String(p.id || '');
+  if (!id) return 'HATA Etkinlik bulunamadi';
+  var ev = CalendarApp.getDefaultCalendar().getEventById(id);
+  if (!ev) return 'SILINDI';
+  if (ev.isRecurringEvent()) ev.getEventSeries().deleteEventSeries();
+  else ev.deleteEvent();
+  return 'SILINDI';
+}
+
 function liste() {
   var cal = CalendarApp.getDefaultCalendar();
   var tz = cal.getTimeZone();
@@ -95,7 +106,8 @@ function liste() {
       Utilities.formatDate(bas, tum ? Session.getScriptTimeZone() : tz, 'yyyy-MM-dd'),
       tum ? '' : Utilities.formatDate(bas, tz, 'HH:mm'),
       k,
-      ad.replace(/[|\r\n]+/g, ' ')
+      ad.replace(/[|\r\n]+/g, ' '),
+      ev.getId()
     ].join('|'));
   }
   return 'LISTE\n' + satirlar.join('\n');

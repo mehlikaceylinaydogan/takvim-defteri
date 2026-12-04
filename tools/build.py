@@ -168,7 +168,7 @@ for i, (n, w, col) in enumerate(CATS, 1):
 for i in range(1, 43):
     head += f'D{i}T=\nD{i}C=90,42,62\nD{i}A=1\nD{i}R=0\n'
 for i in range(1, 5):
-    head += f'L{i}D=\nL{i}T=\nL{i}C=229,143,177\nL{i}A=0\n'
+    head += f'L{i}D=\nL{i}T=\nL{i}C=229,143,177\nL{i}A=0\nL{i}X=\n'
 for i in range(1, 6):
     head += f'Sw{i}A=0\n'
 S.append(head)
@@ -269,7 +269,9 @@ for i in range(1, 5):
     sec(f'MeterL{i}Dot', Meter='Shape', X=18, Y=OY + y - 5, Shape=f'Ellipse 5,5,4 | Fill Color #L{i}C#,#L{i}A# | StrokeWidth 0',
         DynamicVariables=1, Group=G, Hidden=1)
     txt(f'MeterL{i}D', G, 30, y, f'#L{i}D#', W=104, ClipString=1, StringAlign='LeftCenter', FontSize=8.5, FontWeight=800, FontColor='#Mute#')
-    txt(f'MeterL{i}T', G, 136, y, f'#L{i}T#', W=248, ClipString=1, StringAlign='LeftCenter', FontSize=9)
+    txt(f'MeterL{i}T', G, 136, y, f'#L{i}T#', W=212, ClipString=1, StringAlign='LeftCenter', FontSize=9)
+    sec(f'MeterL{i}X', Meter='String', MeterStyle='StyTxt', X=382, Y=OY + y, W=34, H=18, StringAlign='RightCenter', FontSize=9, FontWeight=900,
+        FontColor='#Red#', Text=f'#L{i}X#', SolidColor='0,0,0,1', ToolTipText='#T_DelTip#', LeftMouseUpAction=act(f'Del({i})'), Group=G)
 txt('MeterListInfo', G, 20, 560, '#ListInfo#', W=360, H=40, ClipString=2, FontSize=8.5, FontColor='#Mute#')
 
 # ---------- SETTINGS ----------

@@ -14,6 +14,9 @@ local lastList = 0
 local testing = false
 local conn = nil
 local items = {}
+local sendKind = 'ekle'
+local armed = nil
+local armedAt = 0
 local lastDay = -1
 local status = ''
 
@@ -66,6 +69,8 @@ local function logReply(kind, m, r)
     g:close()
   end
 end
+
+local function hexOf(x) return (x:gsub('.', function(ch) return string.format('%02x', ch:byte()) end)) end
 
 local function fetch(m, url)
   lastUrl[m] = url
@@ -151,6 +156,11 @@ function Update()
     lastDay = t.day
     set('MiniDay', tostring(t.day))
     set('MiniMon', L('MI' .. t.month))
+    Draw()
+  end
+  if armed and now - armedAt > 6 then
+    armed = nil
+    if status == L('DelHint') then status = '' end
     Draw()
   end
   if busy and retryAt and now >= retryAt then
@@ -243,7 +253,7 @@ function Draw()
   local when = fmt('DateFmt', {d = sd, M = L('M' .. sm), W = L('D' .. w)})
   if c.k ~= 'dogum' and timeStr ~= '' then when = when .. ' · ' .. timeStr end
   set('Summary', when .. ' · ' .. L('Cat' .. cat))
-  set('AddLbl', busy and L('Adding') or (url == '' and L('OpenGoogle') or L('AddBtn')))
+  set('AddLbl', (busy and sendKind == 'ekle') and L('Adding') or (url == '' and L('OpenGoogle') or L('AddBtn')))
   set('Status', status)
   -- upcoming
   local badge = 0
@@ -259,8 +269,9 @@ function Draw()
       local ci = catOf(it.k)
       set('L' .. i .. 'C', ci and V('Cat' .. ci .. 'Col') or V('Pink2'))
       set('L' .. i .. 'A', '255')
+      if it.id ~= '' then set('L' .. i .. 'X', armed == i and L('DelArm') or '×') else set('L' .. i .. 'X', '') end
     else
-      set('L' .. i .. 'D', ''); set('L' .. i .. 'T', ''); set('L' .. i .. 'A', '0'); set('L' .. i .. 'C', V('Pink2'))
+      set('L' .. i .. 'D', ''); set('L' .. i .. 'T', ''); set('L' .. i .. 'A', '0'); set('L' .. i .. 'C', V('Pink2')); set('L' .. i .. 'X', '')
     end
   end
   for _, it in ipairs(items) do if it.d == todayS then badge = badge + 1 end end
@@ -380,9 +391,10 @@ function Add()
   if url == '' then openTemplate(c, t); return end
   local nonce = tostring(os.time()) .. tostring(math.random(100000, 999999))
   -- title goes plain (older Google code) and as hex; 'kat' because Google reserves the parameter name 'c'
-  local hex = title:gsub('.', function(ch) return string.format('%02x', ch:byte()) end)
+  local hex = hexOf(title)
   local full = url .. '?k=' .. enc(V('Key')) .. '&is=ekle&t=' .. enc(title) .. '&th=' .. hex .. '&kat=' .. c.k ..
     '&d=' .. string.format('%04d-%02d-%02d', sy, sm, sd) .. '&s=' .. t:gsub(':', '') .. '&u=' .. nonce
+  sendKind = 'ekle'
   busy = true
   busyAt = os.time()
   sendTries = 0
@@ -395,8 +407,9 @@ end
 function SendDone()
   if not busy then return end
   local r = trim(SKIN:GetMeasure('MeasureSend'):GetStringValue())
-  logReply('ekle', 'MeasureSend', r)
-  if not r:find('^TAMAM') then
+  logReply(sendKind, 'MeasureSend', r)
+  local ok = r:find('^TAMAM') or r:find('^SILINDI')
+  if not ok then
     -- Google sometimes answers with a passing error page: ask again (the script adds an event only once)
     if retryAt then return end
     if r:find('<') and sendTries < 3 then
@@ -408,7 +421,16 @@ function SendDone()
   busy = false
   retryAt = nil
   SKIN:Bang('!DisableMeasure', 'MeasureSend')
-  if r:find('^TAMAM') then
+  if sendKind == 'sil' then
+    if r:find('^SILINDI') then
+      status = L('Deleted')
+      RefreshList()
+    elseif r:find('^LISTE') then
+      status = L('DelOld')
+    else
+      status = L('DelFail') .. explain(r)
+    end
+  elseif r:find('^TAMAM') then
     status = L('Added')
     title = ''
     RefreshList()
@@ -416,6 +438,29 @@ function SendDone()
     status = L('AddFail') .. explain(r)
   end
   Draw()
+end
+
+-- delete from the Upcoming list: first tap arms, second tap deletes
+function Del(i)
+  local it = items[i]
+  if busy or not it or not it.id or it.id == '' then return end
+  if armed ~= i or os.time() - armedAt > 6 then
+    armed = i
+    armedAt = os.time()
+    status = L('DelHint')
+    Draw()
+    return
+  end
+  armed = nil
+  sendKind = 'sil'
+  busy = true
+  busyAt = os.time()
+  sendTries = 0
+  retryAt = nil
+  status = L('Deleting')
+  Draw()
+  fetch('MeasureSend', V('ScriptURL') .. '?k=' .. enc(V('Key')) .. '&is=sil&ih=' .. hexOf(it.id) ..
+    '&u=' .. os.time() .. math.random(100000, 999999))
 end
 
 function SendFail()
@@ -432,8 +477,11 @@ function ListDone()
   if r:sub(1, 5) == 'LISTE' then
     items = {}
     for line in r:gmatch('[^\n]+') do
-      local d, tm, k, tt = line:match('^(%d+%-%d+%-%d+)|([^|]*)|([^|]*)|(.*)$')
-      if d then items[#items + 1] = {d = d, tm = tm, k = k, t = tt} end
+      local f = {}
+      for x in (line .. '|'):gmatch('([^|]*)|') do f[#f + 1] = x end
+      if f[1] and f[1]:match('^%d+%-%d+%-%d+$') and f[4] then
+        items[#items + 1] = {d = f[1], tm = f[2], k = f[3], t = f[4], id = f[5] or ''}
+      end
     end
     conn = 'ok'
     listTries = 0
