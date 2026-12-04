@@ -32,7 +32,7 @@ Takvim Defteri bu adımları tek yere topluyor: masaüstündeki minik takvime t�
 
 ## 🚀 Kurulum (2 adım)
 
-1. Önce ücretsiz [Rainmeter](https://www.rainmeter.net/)'ı kur.
+1. Önce ücretsiz [Rainmeter](https://www.rainmeter.net/)'ı kur. Kurulumda **Launch Rainmeter on startup** kutusu işaretli kalsın, böylece takvim bilgisayar her açıldığında kendiliğinden gelir.
 2. Yukarıdaki dosyayı indir, çift tıkla ve **Install**'a bas. Takvim sağ üstte belirir; tutup sürükleyerek istediğin yere taşıyabilirsin.
 
 Hemen kullanabilirsin: **Google Takvim'de aç**'a basınca tarayıcıda etkinlik hazır açılır, sen sadece **Kaydet** dersin.
@@ -60,6 +60,7 @@ A cute Rainmeter widget for Windows. Click the little calendar, type an event, p
 
 ## 🛠️ Sorun çıkarsa / kaldırma
 
+- **Bilgisayarı yeniden başlatınca takvim gelmiyorsa:** Rainmeter Windows'la birlikte açılmıyordur. Windows Ayarlar → Uygulamalar → Başlangıç'ta **Rainmeter**'ı **Açık** yap. Hemen geri getirmek için Başlat menüsünden **Rainmeter**'ı aç; takvim ve bilgilerin olduğu gibi geri gelir.
 - **Kurulum penceresi kapanmıyorsa:** Ctrl + Shift + Esc ile Görev Yöneticisi'ni aç, *Rainmeter Skin Installer*'ı seçip **Görevi sonlandır**'a bas. Sonra sağ alttaki Rainmeter damla simgesine sağ tıklayıp **Refresh all** de.
 - **"Google izin vermedi" yazıyorsa:** dağıtımda Erişim **Herkes** olmalı ve bağlantı `/exec` ile bitmeli.
 - **"Bu Google bağlantısı artık yok" yazıyorsa:** dağıtım silinmiş ya da değişmiş. Apps Script'te **Dağıt › Yeni dağıtım** yap, yeni bağlantıyı widget'ta **Ayarlar › Yapıştır** ile değiştir.
