@@ -1,0 +1,470 @@
+-- Masaustu takvim: masaustunden Google Takvim'e hizli etkinlik ekleme
+local view = 'mini'
+local cat = 1
+local vy, vm
+local sy, sm, sd
+local timeStr = ''
+local title = ''
+local busy = false
+local busyAt = 0
+local lastList = 0
+local testing = false
+local conn = nil
+local items = {}
+local lastDay = -1
+local status = ''
+
+CATS = {
+  {k = 'dogum',   isaret = '🎂'},
+  {k = 'bulusma', isaret = '☕'},
+  {k = 'okul',    isaret = '📚'},
+  {k = 'randevu', isaret = '🩺'},
+  {k = 'diger',   isaret = '⭐'},
+}
+
+PALETTE_KEYS = {'Ink','HeadInk','Pink','Pink2','Berry','Red','Mute','Line','Soft','Paper'}
+THEMES = {'pembe','mavi','yesil','sari','lila'}
+PALETTES = {
+  pembe = {Ink='90,42,62', HeadInk='58,16,39', Pink='247,198,217', Pink2='229,143,177', Berry='185,85,127', Red='194,24,91', Mute='160,113,134', Line='246,220,231', Soft='255,241,246', Paper='255,250,252'},
+  mavi = {Ink='40,58,88', HeadInk='22,38,66', Pink='196,220,245', Pink2='140,182,228', Berry='74,120,178', Red='200,62,82', Mute='112,132,160', Line='220,232,246', Soft='239,246,255', Paper='250,252,255'},
+  yesil = {Ink='44,72,52', HeadInk='24,48,32', Pink='200,232,208', Pink2='142,198,158', Berry='74,140,96', Red='196,72,72', Mute='112,144,120', Line='222,240,226', Soft='240,250,242', Paper='250,254,251'},
+  sari = {Ink='84,66,28', HeadInk='60,44,10', Pink='250,230,170', Pink2='236,200,110', Berry='176,132,30', Red='200,72,48', Mute='150,130,90', Line='246,236,206', Soft='255,250,232', Paper='255,253,246'},
+  lila = {Ink='70,48,92', HeadInk='46,26,68', Pink='224,208,244', Pink2='184,156,224', Berry='128,92,180', Red='196,40,110', Mute='136,118,160', Line='236,228,248', Soft='247,242,255', Paper='252,250,255'},
+}
+
+local function V(name) return SKIN:GetVariable(name) or '' end
+local function set(k, v) SKIN:Bang('!SetVariable', k, v) end
+local function L(k) return SKIN:GetVariable('T_' .. k) or k end
+local function fmt(f, t) return (L(f):gsub('{(%a)}', function(c) return t[c] or '' end)) end
+local function trim(s) return ((s or ''):gsub('^%s+', ''):gsub('%s+$', '')) end
+local function enc(s)
+  return (s:gsub('[^%w%-%._~]', function(c) return string.format('%%%02X', c:byte()) end))
+end
+local function noon(y, m, d) return os.time{year = y, month = m, day = d, hour = 12} end
+local function catOf(k)
+  for i, c in ipairs(CATS) do if c.k == k then return i end end
+  return nil
+end
+
+-- ---------- web ----------
+local function fetch(m, url)
+  SKIN:Bang('!SetOption', m, 'URL', url)
+  SKIN:Bang('!EnableMeasure', m)
+  SKIN:Bang('!UpdateMeasure', m)
+  SKIN:Bang('!CommandMeasure', m, 'Update')
+end
+
+function RefreshList()
+  local url = V('ScriptURL')
+  if url == '' then return end
+  lastList = os.time()
+  fetch('MeasureList', url .. '?k=' .. enc(V('Key')) .. '&is=liste&u=' .. os.time())
+end
+
+local function explain(r)
+  if r:find('^ANAHTAR') then return L('ErrKey') end
+  if r:find('^HATA') then return trim(r:sub(5)) end
+  if r:find('<') then return L('ErrPerm') end
+  return L('ErrOdd')
+end
+
+-- ---------- start ----------
+function themePath() return V('SETTINGSPATH') .. V('Sk') .. '-tema.txt' end
+function writeTheme(name)
+  local p = PALETTES[name]
+  if not p then return false end
+  local f = io.open(V('@') .. 'Tema.inc', 'w')
+  if not f then return false end
+  f:write('[Variables]\nTheme=' .. name .. '\nImgSfx=' .. (name == 'pembe' and '' or ('-' .. name)) .. '\n')
+  for _, k in ipairs(PALETTE_KEYS) do f:write(k .. '=' .. p[k] .. '\n') end
+  f:close()
+  return true
+end
+
+function SetTheme(i)
+  local name = THEMES[i]
+  if not name or name == V('Theme') then return end
+  local f = io.open(themePath(), 'w')
+  if f then f:write(name .. '\n'); f:close() end
+  if writeTheme(name) then SKIN:Bang('!Refresh') end
+end
+
+function Initialize()
+  -- after a reinstall the skin comes back pink: put the saved colour back
+  local f = io.open(themePath(), 'r')
+  if f then
+    local want = (f:read('*l') or ''):gsub('^\239\187\191', ''):gsub('%s', '')
+    f:close()
+    if PALETTES[want] and want ~= V('Theme') and writeTheme(want) then
+      SKIN:Bang('!Refresh')
+      return
+    end
+  end
+  math.randomseed(os.time() + math.floor(os.clock() * 100000))
+  if V('Key') == '' then
+    local cs = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    local k = ''
+    for _ = 1, 24 do
+      local n = math.random(1, #cs)
+      k = k .. cs:sub(n, n)
+    end
+    SKIN:Bang('!WriteKeyValue', 'Variables', 'Key', k, V('@') .. 'Variables.inc')
+    set('Key', k)
+  end
+  local t = os.date('*t')
+  sy, sm, sd = t.year, t.month, t.day
+  vy, vm = t.year, t.month
+  if V('StartView') == 'set' then
+    SKIN:Bang('!WriteKeyValue', 'Variables', 'StartView', '', V('@') .. 'Variables.inc')
+    Show('set')
+  else
+    Show('mini')
+  end
+end
+
+function Update()
+  local now = os.time()
+  local t = os.date('*t', now)
+  if t.day ~= lastDay then
+    lastDay = t.day
+    set('MiniDay', tostring(t.day))
+    set('MiniMon', L('MI' .. t.month))
+    Draw()
+  end
+  if busy and now - busyAt > 30 then
+    busy = false
+    SKIN:Bang('!DisableMeasure', 'MeasureSend')
+    status = L('NoAnswer')
+    Draw()
+  end
+  if not busy and V('ScriptURL') ~= '' and now - lastList > 600 then RefreshList() end
+  return 0
+end
+
+-- ---------- views ----------
+function Show(v)
+  view = v
+  local vis = {mini = {}, add = {Panel = 1, Add = 1}, set = {Panel = 1, Set = 1}}
+  for _, g in ipairs({'Panel', 'Add', 'Set'}) do
+    SKIN:Bang(vis[v][g] and '!ShowMeterGroup' or '!HideMeterGroup', g)
+  end
+  if v == 'set' then status = '' end
+  Draw()
+end
+
+function Toggle()
+  if view == 'mini' then Show('add') else Show('mini') end
+end
+
+local function dayLabel(y, m, d)
+  local t = os.date('*t')
+  local diff = math.floor((noon(y, m, d) - noon(t.year, t.month, t.day)) / 86400 + 0.5)
+  if diff == 0 then return L('Today') end
+  if diff == 1 then return L('Tomorrow') end
+  local w = os.date('*t', noon(y, m, d)).wday
+  return fmt('ShortFmt', {d = d, m = L('MS' .. m), w = L('DS' .. w)})
+end
+
+function Draw()
+  if not sy then return end
+  local t = os.date('*t')
+  local url = V('ScriptURL')
+  -- title
+  if title ~= '' then set('TitleShow', title); set('TitleCol', V('Ink'))
+  else set('TitleShow', L('Placeholder')); set('TitleCol', V('Mute')) end
+  set('Title', title)
+  -- categories
+  for i, c in ipairs(CATS) do
+    if i == cat then
+      set('Ch' .. i .. 'F', V('Cat' .. i .. 'Col')); set('Ch' .. i .. 'T', '255,255,255'); set('Ch' .. i .. 'D', '255,255,255')
+    else
+      set('Ch' .. i .. 'F', '255,255,255'); set('Ch' .. i .. 'T', V('Ink')); set('Ch' .. i .. 'D', V('Cat' .. i .. 'Col'))
+    end
+  end
+  -- month grid (Monday first)
+  set('MonLbl', L('M' .. vm) .. ' ' .. vy)
+  local first = os.date('*t', noon(vy, vm, 1)).wday
+  local off = (first + 5) % 7
+  local dim = os.date('*t', os.time{year = vy, month = vm + 1, day = 0, hour = 12}).day
+  local today = noon(t.year, t.month, t.day)
+  for i = 1, 42 do
+    local d = i - off
+    if d >= 1 and d <= dim then
+      local isSel = (vy == sy and vm == sm and d == sd)
+      local isToday = (vy == t.year and vm == t.month and d == t.day)
+      set('D' .. i .. 'T', tostring(d))
+      set('D' .. i .. 'A', isSel and '255' or '1')
+      set('D' .. i .. 'R', (isToday and not isSel) and '255' or '0')
+      if isSel then set('D' .. i .. 'C', '255,255,255')
+      elseif isToday then set('D' .. i .. 'C', V('Red'))
+      elseif noon(vy, vm, d) < today then set('D' .. i .. 'C', V('Mute'))
+      else set('D' .. i .. 'C', V('Ink')) end
+    else
+      set('D' .. i .. 'T', ''); set('D' .. i .. 'A', '1'); set('D' .. i .. 'R', '0'); set('D' .. i .. 'C', V('Ink'))
+    end
+  end
+  -- time
+  local c = CATS[cat]
+  if c.k == 'dogum' then
+    set('TimeShow', L('AllDay')); set('AllF', V('Pink')); set('RepInfo', L('RepYear'))
+  elseif timeStr ~= '' then
+    set('TimeShow', timeStr); set('AllF', '255,255,255'); set('RepInfo', L('OneHour'))
+  else
+    set('TimeShow', L('AddTime')); set('AllF', V('Pink')); set('RepInfo', '')
+  end
+  local w = os.date('*t', noon(sy, sm, sd)).wday
+  local when = fmt('DateFmt', {d = sd, M = L('M' .. sm), W = L('D' .. w)})
+  if c.k ~= 'dogum' and timeStr ~= '' then when = when .. ' · ' .. timeStr end
+  set('Summary', when .. ' · ' .. L('Cat' .. cat))
+  set('AddLbl', busy and L('Adding') or (url == '' and L('OpenGoogle') or L('AddBtn')))
+  set('Status', status)
+  -- upcoming
+  local badge = 0
+  local todayS = os.date('%Y-%m-%d')
+  for i = 1, 4 do
+    local it = items[i]
+    if it then
+      local y, m, d = it.d:match('(%d+)-(%d+)-(%d+)')
+      local lbl = dayLabel(tonumber(y), tonumber(m), tonumber(d))
+      if it.tm ~= '' then lbl = lbl .. ' ' .. it.tm end
+      set('L' .. i .. 'D', lbl)
+      set('L' .. i .. 'T', it.t)
+      local ci = catOf(it.k)
+      set('L' .. i .. 'C', ci and V('Cat' .. ci .. 'Col') or V('Pink2'))
+      set('L' .. i .. 'A', '255')
+    else
+      set('L' .. i .. 'D', ''); set('L' .. i .. 'T', ''); set('L' .. i .. 'A', '0'); set('L' .. i .. 'C', V('Pink2'))
+    end
+  end
+  for _, it in ipairs(items) do if it.d == todayS then badge = badge + 1 end end
+  local info = ''
+  if url == '' then
+    info = L('InfoNoURL')
+  elseif conn == 'ok' and #items == 0 then
+    info = L('InfoEmpty')
+  elseif conn == nil then
+    info = L('InfoLoading')
+  elseif conn ~= 'ok' then
+    info = L('InfoErr')
+  end
+  set('ListInfo', info)
+  set('Badge', badge > 0 and tostring(badge) or '')
+  set('BadgeA', badge > 0 and '255' or '0')
+  -- settings
+  local ci, cc = '', V('Mute')
+  if url == '' then ci = L('ConnNone')
+  elseif conn == 'ok' then ci = L('ConnOk'); cc = V('Berry')
+  elseif conn == 'key' then ci = L('ConnKey'); cc = V('Red')
+  elseif conn == 'err' then ci = L('ConnErr'); cc = V('Red')
+  elseif conn == 'net' then ci = L('ConnNet'); cc = V('Red')
+  else ci = L('ConnTry') end
+  set('ConnInfo', ci); set('ConnCol', cc)
+  for i, th in ipairs(THEMES) do set('Sw' .. i .. 'A', th == V('Theme') and '255' or '0') end
+  set('BobTxt', V('Bob') == '1' and L('On') or L('Off'))
+  SKIN:Bang('!UpdateMeter', '*')
+  SKIN:Bang('!Redraw')
+end
+
+-- ---------- form ----------
+function SetTitle()
+  title = (trim(V('NewTitle')):gsub('[\r\n]', ' '))
+  status = ''
+  Draw()
+end
+
+function SetCat(i)
+  if CATS[i] then cat = i end
+  Draw()
+end
+
+function Pick(i)
+  local off = (os.date('*t', noon(vy, vm, 1)).wday + 5) % 7
+  local dim = os.date('*t', os.time{year = vy, month = vm + 1, day = 0, hour = 12}).day
+  local d = i - off
+  if d >= 1 and d <= dim then sy, sm, sd = vy, vm, d end
+  Draw()
+end
+
+function Month(dir)
+  vm = vm + dir
+  if vm < 1 then vm = 12; vy = vy - 1 elseif vm > 12 then vm = 1; vy = vy + 1 end
+  Draw()
+end
+
+function Today()
+  local t = os.date('*t')
+  sy, sm, sd = t.year, t.month, t.day
+  vy, vm = t.year, t.month
+  Draw()
+end
+
+function SetTime()
+  local s = trim(V('NewTime')):gsub('[%.,;%s]', ':')
+  status = ''
+  if s == '' then timeStr = ''; Draw(); return end
+  local h, m = s:match('^(%d%d?):(%d%d)$')
+  if not h then h = s:match('^(%d%d?)$'); m = '0' end
+  if not h then h, m = s:match('^(%d%d)(%d%d)$') end
+  h, m = tonumber(h), tonumber(m)
+  if h and m and h < 24 and m < 60 then
+    timeStr = string.format('%02d:%02d', h, m)
+    if cat == 1 then cat = 2 end
+  else
+    status = L('TimeFmt')
+  end
+  Draw()
+end
+
+function AllDay()
+  timeStr = ''
+  Draw()
+end
+
+local function openTemplate(c, t)
+  local dates
+  if t == '' then
+    local n = os.date('*t', noon(sy, sm, sd) + 86400)
+    dates = string.format('%04d%02d%02d/%04d%02d%02d', sy, sm, sd, n.year, n.month, n.day)
+  else
+    local h, m = t:match('(%d+):(%d+)')
+    local st = os.time{year = sy, month = sm, day = sd, hour = tonumber(h), min = tonumber(m)}
+    dates = os.date('%Y%m%dT%H%M00', st) .. '/' .. os.date('%Y%m%dT%H%M00', st + 3600)
+  end
+  local u = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' .. enc(c.isaret .. ' ' .. title) .. '&dates=' .. dates
+  if c.k == 'dogum' then u = u .. '&recur=' .. enc('RRULE:FREQ=YEARLY') end
+  SKIN:Bang('["' .. u .. '"]')
+  status = L('Opened')
+  title = ''
+  Draw()
+end
+
+function Add()
+  if busy then return end
+  if title == '' then
+    status = L('NeedTitle')
+    Draw()
+    return
+  end
+  local c = CATS[cat]
+  local t = (c.k == 'dogum') and '' or timeStr
+  local url = V('ScriptURL')
+  if url == '' then openTemplate(c, t); return end
+  local nonce = tostring(os.time()) .. tostring(math.random(100000, 999999))
+  local full = url .. '?k=' .. enc(V('Key')) .. '&is=ekle&t=' .. enc(title) .. '&c=' .. c.k ..
+    '&d=' .. string.format('%04d-%02d-%02d', sy, sm, sd) .. '&s=' .. enc(t) .. '&u=' .. nonce
+  busy = true
+  busyAt = os.time()
+  status = ''
+  Draw()
+  fetch('MeasureSend', full)
+end
+
+function SendDone()
+  if not busy then return end
+  busy = false
+  SKIN:Bang('!DisableMeasure', 'MeasureSend')
+  local r = trim(SKIN:GetMeasure('MeasureSend'):GetStringValue())
+  if r:find('^TAMAM') then
+    status = L('Added')
+    title = ''
+    RefreshList()
+  else
+    status = L('AddFail') .. explain(r)
+  end
+  Draw()
+end
+
+function SendFail()
+  if not busy then return end
+  busy = false
+  SKIN:Bang('!DisableMeasure', 'MeasureSend')
+  status = L('NoNet')
+  Draw()
+end
+
+function ListDone()
+  local r = SKIN:GetMeasure('MeasureList'):GetStringValue():gsub('\r', '')
+  if r:sub(1, 5) == 'LISTE' then
+    items = {}
+    for line in r:gmatch('[^\n]+') do
+      local d, tm, k, tt = line:match('^(%d+%-%d+%-%d+)|([^|]*)|([^|]*)|(.*)$')
+      if d then items[#items + 1] = {d = d, tm = tm, k = k, t = tt} end
+    end
+    conn = 'ok'
+    if testing then status = L('ConnTested') end
+  elseif r:find('^ANAHTAR') then conn = 'key'
+  else conn = 'err' end
+  testing = false
+  Draw()
+end
+
+function ListFail()
+  if V('ScriptURL') == '' then return end
+  conn = 'net'
+  testing = false
+  Draw()
+end
+
+-- ---------- settings ----------
+function OpenCode()
+  local f = io.open(V('@') .. 'GoogleKodu.txt', 'rb')
+  if not f then status = L('NoCode'); Draw(); return end
+  local s = f:read('*a')
+  f:close()
+  s = s:gsub('ANAHTAR_BURAYA', V('Key'))
+  local p = V('SETTINGSPATH') .. V('Sk') .. '-GoogleKodu.txt'
+  local o = io.open(p, 'wb')
+  if not o then status = L('NoWrite'); Draw(); return end
+  o:write(s)
+  o:close()
+  SKIN:Bang('["notepad.exe" "' .. p .. '"]')
+end
+
+function OpenScript()
+  SKIN:Bang('["https://script.google.com/create"]')
+end
+
+function SaveURL()
+  local u = trim(V('NewURL'))
+  if u ~= '' and not u:match('^https://script%.google%.com/.+/exec$') then
+    status = L('BadURL')
+    Draw()
+    return
+  end
+  SKIN:Bang('!WriteKeyValue', 'Variables', 'ScriptURL', u, V('@') .. 'Variables.inc')
+  set('ScriptURL', u)
+  conn = nil
+  items = {}
+  status = ''
+  if u ~= '' then testing = true; RefreshList() end
+  Draw()
+end
+
+function Test()
+  if V('ScriptURL') == '' then status = L('NeedURL'); Draw(); return end
+  conn = nil
+  testing = true
+  RefreshList()
+  Draw()
+end
+
+function Unlink()
+  set('NewURL', '')
+  SaveURL()
+  status = L('Unlinked')
+  Draw()
+end
+
+function ToggleLang()
+  local l = V('Lang') == 'en' and 'tr' or 'en'
+  SKIN:Bang('!WriteKeyValue', 'Variables', 'Lang', l, V('@') .. 'Variables.inc')
+  SKIN:Bang('!WriteKeyValue', 'Variables', 'StartView', 'set', V('@') .. 'Variables.inc')
+  SKIN:Bang('!Refresh')
+end
+
+function ToggleBob()
+  local b = V('Bob') == '1' and '0' or '1'
+  SKIN:Bang('!WriteKeyValue', 'Variables', 'Bob', b, V('@') .. 'Variables.inc')
+  set('Bob', b)
+  Draw()
+end

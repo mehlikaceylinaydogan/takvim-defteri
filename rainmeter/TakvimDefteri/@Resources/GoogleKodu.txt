@@ -1,0 +1,88 @@
+// Petal Calendar: masaustundeki takvimden Google Takvim'e etkinlik ekler.
+// Bu kodu script.google.com'da yeni bir projeye yapistir, kaydet ve
+// "Web uygulamasi" olarak dagit (Erisim: Herkes). Anahtari kimseyle paylasma.
+
+var ANAHTAR = 'ANAHTAR_BURAYA';
+
+var KAT = {
+  dogum:   { renk: CalendarApp.EventColor.PALE_RED,   isaret: '🎂' },
+  bulusma: { renk: CalendarApp.EventColor.MAUVE,      isaret: '☕' },
+  okul:    { renk: CalendarApp.EventColor.CYAN,       isaret: '📚' },
+  randevu: { renk: CalendarApp.EventColor.PALE_GREEN, isaret: '🩺' },
+  diger:   { renk: CalendarApp.EventColor.YELLOW,     isaret: '⭐' }
+};
+var RENKTEN = { '4': 'dogum', '3': 'bulusma', '7': 'okul', '2': 'randevu', '5': 'diger' };
+
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.k !== ANAHTAR) return yaz('ANAHTAR');
+  try {
+    if (p.is === 'ekle') return yaz(ekle(p));
+    return yaz(liste());
+  } catch (err) {
+    return yaz('HATA ' + err.message);
+  }
+}
+
+function yaz(s) {
+  return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.TEXT);
+}
+
+function ekle(p) {
+  var ad = String(p.t || '').trim().slice(0, 200);
+  if (!ad) return 'HATA Baslik bos';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.d || '')) return 'HATA Tarih anlasilmadi';
+  var kilit = LockService.getScriptLock();
+  kilit.waitLock(15000);
+  try {
+    // ayni istek iki kez gelirse etkinligi bir kez ekle
+    var onbellek = CacheService.getScriptCache();
+    if (p.u && onbellek.get('u' + p.u)) return 'TAMAM';
+    var cal = CalendarApp.getDefaultCalendar();
+    var tz = cal.getTimeZone();
+    var k = KAT[p.c] ? p.c : 'diger';
+    var baslik = KAT[k].isaret + ' ' + ad;
+    var gun = Utilities.parseDate(p.d + ' 12:00', Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+    var ev;
+    if (k === 'dogum') {
+      ev = cal.createAllDayEventSeries(baslik, gun, CalendarApp.newRecurrence().addYearlyRule());
+    } else if (/^\d{2}:\d{2}$/.test(p.s || '')) {
+      var bas = Utilities.parseDate(p.d + ' ' + p.s, tz, 'yyyy-MM-dd HH:mm');
+      ev = cal.createEvent(baslik, bas, new Date(bas.getTime() + 3600000));
+    } else {
+      ev = cal.createAllDayEvent(baslik, gun);
+    }
+    ev.setColor(KAT[k].renk);
+    if (p.u) onbellek.put('u' + p.u, '1', 21600);
+    return 'TAMAM';
+  } finally {
+    kilit.releaseLock();
+  }
+}
+
+function liste() {
+  var cal = CalendarApp.getDefaultCalendar();
+  var tz = cal.getTimeZone();
+  var simdi = new Date();
+  var bugun = Utilities.parseDate(Utilities.formatDate(simdi, tz, 'yyyy-MM-dd') + ' 00:00', tz, 'yyyy-MM-dd HH:mm');
+  var evs = cal.getEvents(bugun, new Date(bugun.getTime() + 60 * 86400000));
+  var satirlar = [];
+  for (var i = 0; i < evs.length && satirlar.length < 4; i++) {
+    var ev = evs[i];
+    var tum = ev.isAllDayEvent();
+    var bas = tum ? ev.getAllDayStartDate() : ev.getStartTime();
+    if (!tum && ev.getEndTime() < simdi) continue;
+    var ad = ev.getTitle();
+    var k = RENKTEN[ev.getColor()] || '';
+    for (var key in KAT) {
+      if (ad.indexOf(KAT[key].isaret + ' ') === 0) { ad = ad.slice(KAT[key].isaret.length + 1); k = key; }
+    }
+    satirlar.push([
+      Utilities.formatDate(bas, tum ? Session.getScriptTimeZone() : tz, 'yyyy-MM-dd'),
+      tum ? '' : Utilities.formatDate(bas, tz, 'HH:mm'),
+      k,
+      ad.replace(/[|\r\n]+/g, ' ')
+    ].join('|'));
+  }
+  return 'LISTE\n' + satirlar.join('\n');
+}
