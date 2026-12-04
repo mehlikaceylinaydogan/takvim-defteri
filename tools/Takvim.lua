@@ -379,9 +379,9 @@ function Add()
   local url = V('ScriptURL')
   if url == '' then openTemplate(c, t); return end
   local nonce = tostring(os.time()) .. tostring(math.random(100000, 999999))
-  -- title goes as hex so the link stays plain; 'kat' because Google reserves the parameter name 'c'
+  -- title goes plain (older Google code) and as hex; 'kat' because Google reserves the parameter name 'c'
   local hex = title:gsub('.', function(ch) return string.format('%02x', ch:byte()) end)
-  local full = url .. '?k=' .. enc(V('Key')) .. '&is=ekle&th=' .. hex .. '&kat=' .. c.k ..
+  local full = url .. '?k=' .. enc(V('Key')) .. '&is=ekle&t=' .. enc(title) .. '&th=' .. hex .. '&kat=' .. c.k ..
     '&d=' .. string.format('%04d-%02d-%02d', sy, sm, sd) .. '&s=' .. t:gsub(':', '') .. '&u=' .. nonce
   busy = true
   busyAt = os.time()
