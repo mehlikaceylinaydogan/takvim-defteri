@@ -19,6 +19,9 @@ local armed = nil
 local armedAt = 0
 local lastDay = -1
 local status = ''
+local dayCats = {}
+local delItem = nil
+local lastAdd = {}
 local titleOpen = false   -- the typing box is on screen
 local pendingAdd = false  -- "Add" was pressed while the box was open: add as soon as Enter comes
 local addedAt = nil
@@ -53,6 +56,46 @@ local function noon(y, m, d) return os.time{year = y, month = m, day = d, hour =
 local function catOf(k)
   for i, c in ipairs(CATS) do if c.k == k then return i end end
   return nil
+end
+
+-- ---------- events remembered on this computer (for the coloured dots on the month) ----------
+-- one line per event: YYYY-MM-DD|category|title
+local saved = nil
+local function savedPath() return V('SETTINGSPATH') .. V('Sk') .. '-etkinlikler.txt' end
+local function loadSaved()
+  if saved then return saved end
+  saved = {}
+  local f = io.open(savedPath(), 'rb')
+  if f then
+    for line in f:lines() do
+      local d, k, t = line:gsub('\r', ''):match('^(%d+%-%d+%-%d+)|([^|]*)|(.*)$')
+      if d then saved[#saved + 1] = {d = d, k = k, t = t} end
+    end
+    f:close()
+  end
+  return saved
+end
+local function writeSaved()
+  local f = io.open(savedPath(), 'wb')
+  if not f then return end
+  local cut = os.date('%Y-%m-%d', os.time() - 400 * 86400)
+  for _, e in ipairs(saved) do
+    if e.d >= cut then f:write(e.d .. '|' .. e.k .. '|' .. e.t:gsub('[\r\n|]', ' ') .. '\n') end
+  end
+  f:close()
+end
+local function remember(d, k, t)
+  loadSaved()
+  for _, e in ipairs(saved) do if e.d == d and e.t == t then e.k = k; writeSaved(); return end end
+  saved[#saved + 1] = {d = d, k = k, t = t}
+  writeSaved()
+end
+local function forget(d, t)
+  loadSaved()
+  for i = #saved, 1, -1 do
+    if saved[i].d == d and saved[i].t == t then table.remove(saved, i) end
+  end
+  writeSaved()
 end
 
 -- ---------- web ----------
@@ -225,6 +268,19 @@ function Draw()
       set('Ch' .. i .. 'F', '255,255,255'); set('Ch' .. i .. 'T', V('Ink')); set('Ch' .. i .. 'D', V('Cat' .. i .. 'Col'))
     end
   end
+  -- which categories fall on which day: events remembered here plus the upcoming list from Google
+  dayCats = {}
+  local function addCat(dd, k)
+    local ci = catOf(k) or 5
+    if k == 'dogum' then dd = '*' .. dd:sub(5) end  -- birthdays come back every year
+    dayCats[dd] = dayCats[dd] or {}
+    table.insert(dayCats[dd], ci)
+  end
+  local fromList = {}
+  for _, it in ipairs(items) do addCat(it.d, it.k); fromList[it.d .. '|' .. it.t] = true end
+  for _, e in ipairs(loadSaved()) do
+    if not fromList[e.d .. '|' .. e.t] then addCat(e.d, e.k) end
+  end
   -- month grid (Monday first)
   set('MonLbl', L('M' .. vm) .. ' ' .. vy)
   local first = os.date('*t', noon(vy, vm, 1)).wday
@@ -245,6 +301,22 @@ function Draw()
       else set('D' .. i .. 'C', V('Ink')) end
     else
       set('D' .. i .. 'T', ''); set('D' .. i .. 'A', '1'); set('D' .. i .. 'R', '0'); set('D' .. i .. 'C', V('Ink'))
+    end
+    -- dots: the colours of the categories of that day's events (at most 3)
+    local cols = {}
+    if d >= 1 and d <= dim then
+      local key = string.format('%04d-%02d-%02d', vy, vm, d)
+      local seen = {}
+      for _, lst in ipairs({dayCats['*' .. key:sub(5)] or {}, dayCats[key] or {}}) do
+        for _, e in ipairs(lst) do
+          if not seen[e] and #cols < 3 then seen[e] = true; cols[#cols + 1] = e end
+        end
+      end
+    end
+    for k = 1, 3 do
+      local ci = cols[k]
+      set('D' .. i .. 'P' .. k, ci and (V('Cat' .. ci .. 'Col') .. ',255') or '0,0,0,0')
+      set('D' .. i .. 'X' .. k, tostring(12 + (k - (#cols + 1) / 2) * 6))
     end
   end
   -- time
@@ -399,6 +471,7 @@ local function openTemplate(c, t)
   if c.k == 'dogum' then u = u .. '&recur=' .. enc('RRULE:FREQ=YEARLY') end
   SKIN:Bang('["' .. u .. '"]')
   status = L('Opened')
+  remember(string.format('%04d-%02d-%02d', sy, sm, sd), c.k, title)
   title = ''
   Draw()
 end
@@ -429,6 +502,7 @@ function Add()
   local hex = hexOf(title)
   local full = url .. '?k=' .. enc(V('Key')) .. '&is=ekle&t=' .. enc(title) .. '&th=' .. hex .. '&kat=' .. c.k ..
     '&d=' .. string.format('%04d-%02d-%02d', sy, sm, sd) .. '&s=' .. t:gsub(':', '') .. '&u=' .. nonce
+  lastAdd = {d = string.format('%04d-%02d-%02d', sy, sm, sd), k = c.k, t = title}
   sendKind = 'ekle'
   busy = true
   busyAt = os.time()
@@ -459,6 +533,7 @@ function SendDone()
   if sendKind == 'sil' then
     if r:find('^SILINDI') then
       status = L('Deleted')
+      if delItem then forget(delItem.d, delItem.t) end
       RefreshList()
     elseif r:find('^LISTE') then
       status = L('DelOld')
@@ -473,6 +548,7 @@ function SendDone()
       short = short .. ch
     end
     status = fmt('Added', {t = short})
+    remember(lastAdd.d, lastAdd.k, lastAdd.t)
     addedAt = os.time()
     title = ''
     RefreshList()
@@ -494,6 +570,7 @@ function Del(i)
     return
   end
   armed = nil
+  delItem = it
   sendKind = 'sil'
   busy = true
   busyAt = os.time()
