@@ -19,6 +19,9 @@ local armed = nil
 local armedAt = 0
 local lastDay = -1
 local status = ''
+local titleOpen = false   -- the typing box is on screen
+local pendingAdd = false  -- "Add" was pressed while the box was open: add as soon as Enter comes
+local addedAt = nil
 
 CATS = {
   {k = 'dogum',   isaret = '🎂'},
@@ -158,6 +161,10 @@ function Update()
     set('MiniMon', L('MI' .. t.month))
     Draw()
   end
+  if addedAt and now - addedAt > 6 then
+    addedAt = nil
+    Draw()
+  end
   if armed and now - armedAt > 6 then
     armed = nil
     if status == L('DelHint') then status = '' end
@@ -253,8 +260,11 @@ function Draw()
   local when = fmt('DateFmt', {d = sd, M = L('M' .. sm), W = L('D' .. w)})
   if c.k ~= 'dogum' and timeStr ~= '' then when = when .. ' · ' .. timeStr end
   set('Summary', when .. ' · ' .. L('Cat' .. cat))
-  set('AddLbl', (busy and sendKind == 'ekle') and L('Adding') or (url == '' and L('OpenGoogle') or L('AddBtn')))
+  local lbl = url == '' and L('OpenGoogle') or L('AddBtn')
+  if busy and sendKind == 'ekle' then lbl = L('Adding') elseif addedAt then lbl = L('AddedBtn') end
+  set('AddLbl', lbl)
   set('Status', status)
+  set('StatusCol', status:find('✓', 1, true) and V('Berry') or V('Red'))
   -- upcoming
   local badge = 0
   local todayS = os.date('%Y-%m-%d')
@@ -305,9 +315,26 @@ function Draw()
 end
 
 -- ---------- form ----------
+function OpenTitle()
+  if titleOpen then return end
+  titleOpen = true
+  SKIN:Bang('!CommandMeasure', 'MeasureTitle', 'ExecuteBatch 1')
+end
+
+function TitleGone()
+  titleOpen = false
+end
+
 function SetTitle()
+  titleOpen = false
   title = (trim(V('NewTitle')):gsub('[\r\n]', ' '))
   status = ''
+  addedAt = nil
+  if pendingAdd and title ~= '' then
+    pendingAdd = false
+    Add()
+    return
+  end
   Draw()
 end
 
@@ -337,19 +364,18 @@ function Today()
   Draw()
 end
 
-function SetTime()
-  local s = trim(V('NewTime')):gsub('[%.,;%s]', ':')
+-- the time is picked with arrows (or the mouse wheel), half an hour at a time: nothing to type
+function TimeStep(d)
   status = ''
-  if s == '' then timeStr = ''; Draw(); return end
-  local h, m = s:match('^(%d%d?):(%d%d)$')
-  if not h then h = s:match('^(%d%d?)$'); m = '0' end
-  if not h then h, m = s:match('^(%d%d)(%d%d)$') end
-  h, m = tonumber(h), tonumber(m)
-  if h and m and h < 24 and m < 60 then
-    timeStr = string.format('%02d:%02d', h, m)
-    if cat == 1 then cat = 2 end
-  else
-    status = L('TimeFmt')
+  if CATS[cat].k == 'dogum' then cat = 2 end
+  if timeStr == '' then
+    timeStr = '12:00'
+  elseif d ~= 0 then
+    local h, m = timeStr:match('(%d+):(%d+)')
+    local t = tonumber(h) * 60 + tonumber(m)
+    if d > 0 then t = (math.floor(t / 30) + 1) * 30 else t = (math.ceil(t / 30) - 1) * 30 end
+    t = t % 1440
+    timeStr = string.format('%02d:%02d', math.floor(t / 60) % 24, t % 60)
   end
   Draw()
 end
@@ -379,12 +405,21 @@ end
 
 function Add()
   if busy then return end
-  if title == '' then
-    status = L('NeedTitle')
+  if titleOpen then
+    -- the text is still in the box: it is added the moment Enter is pressed
+    pendingAdd = true
+    status = L('PressEnter')
     Draw()
-    SKIN:Bang('!CommandMeasure', 'MeasureTitle', 'ExecuteBatch 1')
     return
   end
+  if title == '' then
+    pendingAdd = true
+    status = L('NeedTitle')
+    Draw()
+    OpenTitle()
+    return
+  end
+  pendingAdd = false
   local c = CATS[cat]
   local t = (c.k == 'dogum') and '' or timeStr
   local url = V('ScriptURL')
@@ -431,7 +466,14 @@ function SendDone()
       status = L('DelFail') .. explain(r)
     end
   elseif r:find('^TAMAM') then
-    status = L('Added')
+    local short, n = '', 0
+    for ch in title:gmatch('[%z\1-\127\194-\244][\128-\191]*') do
+      n = n + 1
+      if n > 26 then short = short .. '…'; break end
+      short = short .. ch
+    end
+    status = fmt('Added', {t = short})
+    addedAt = os.time()
     title = ''
     RefreshList()
   else

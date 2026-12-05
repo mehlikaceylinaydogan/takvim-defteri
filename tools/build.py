@@ -149,10 +149,10 @@ Title=
 TitleShow=
 TitleCol=160,113,134
 NewTitle=
-NewTime=
+StatusCol=194,24,91
 NewURL=
 MonLbl=
-TimeShow=saat ekle
+TimeShow=saat seç
 AllF=247,198,217
 RepInfo=
 Summary=
@@ -182,10 +182,10 @@ sec('MeasureList', UpdateRate=36000, FinishAction=act('ListDone()'), OnConnectEr
     OnRegExpErrorAction=act('ListFail()'), **web)
 inp = dict(Measure='Plugin', Plugin='InputText', FontFace='Nunito', FontSize=10, FontColor='#Ink#', SolidColor='255,255,255',
            FocusDismiss=1, DynamicVariables=1)
+# the title box stays open (and keeps what was typed) until Enter or Esc, even if another part of the widget is clicked
 sec('MeasureTitle', X=28, Y=OY + 104, W=344, H=24, DefaultValue='#Title#',
-    Command1='[!SetVariable NewTitle """$UserInput$"""]' + act('SetTitle()'), **inp)
-sec('MeasureTime', X=70, Y=OY + 405, W=100, H=22, DefaultValue='',
-    Command1='[!SetVariable NewTime """$UserInput$"""]' + act('SetTime()'), **inp)
+    Command1='[!SetVariable NewTitle """$UserInput$"""]' + act('SetTitle()'), OnDismissAction=act('TitleGone()'),
+    **{**inp, 'FocusDismiss': 0})
 sec('MeasureURL', X=20, Y=OY + 362, W=360, H=24, DefaultValue='',
     Command1='[!SetVariable NewURL """$UserInput$"""]' + act('SaveURL()'), **{**inp, 'FontSize': 9})
 
@@ -223,7 +223,7 @@ pill('BtnClose', 'Panel', 326, 16, 62, '#T_Minimize#', act("Show('mini')"))
 G = 'Add'
 script('MeterQ', 16, 72, '#T_Q#', G)
 sec('MeterTitleBg', Meter='Shape', X=14, Y=OY + 100, Shape='Rectangle 0,0,372,32,16 | Fill Color #Soft# | Stroke Color #Pink# | StrokeWidth 1.5',
-    DynamicVariables=1, Group=G, Hidden=1, LeftMouseUpAction='[!CommandMeasure MeasureTitle "ExecuteBatch 1"]')
+    DynamicVariables=1, Group=G, Hidden=1, LeftMouseUpAction=act('OpenTitle()'))
 txt('MeterTitleTxt', G, 30, 116, '#TitleShow#', W=340, ClipString=1, StringAlign='LeftCenter', FontSize=9.5, FontColor='#TitleCol#')
 for i, (n, w, col) in enumerate(CATS, 1):
     sec(f'MeterCh{i}', Meter='Shape', X=f'#T_ChX{i}#', Y=OY + 142,
@@ -251,15 +251,21 @@ for i in range(1, 43):
 # time
 txt('MeterSaat', G, 20, 416, '#T_Time#', StringAlign='LeftCenter', FontSize=9.5, FontWeight=800, FontColor='#Berry#')
 sec('MeterTimeBg', Meter='Shape', X=64, Y=OY + 402, Shape='Rectangle 0,0,112,28,14 | Fill Color #Soft# | Stroke Color #Pink# | StrokeWidth 1.5',
-    DynamicVariables=1, Group=G, Hidden=1, LeftMouseUpAction='[!CommandMeasure MeasureTime "ExecuteBatch 1"]')
+    DynamicVariables=1, Group=G, Hidden=1, LeftMouseUpAction=act('TimeStep(0)'),
+    MouseScrollUpAction=act('TimeStep(1)'), MouseScrollDownAction=act('TimeStep(-1)'))
 txt('MeterTimeTxt', G, 120, 416, '#TimeShow#', StringAlign='CenterCenter', FontSize=9, FontWeight=800, FontColor='#Ink#')
+# no typing for the time: arrows move it by half an hour
+for nm, xx, al, dd, tt in [('MeterTPrev', 70, 'Left', -1, '‹'), ('MeterTNext', 172, 'Right', 1, '›')]:
+    sec(nm, Meter='String', MeterStyle='StyTxt', X=xx, Y=OY + 401, W=26, H=28, StringAlign=al, FontSize=15, FontWeight=900,
+        FontColor='#Berry#', Text=tt, Group=G, Hidden=1, SolidColor='0,0,0,1',
+        LeftMouseUpAction=act(f'TimeStep({dd})'))
 sec('MeterAllBg', Meter='Shape', X=184, Y=OY + 402, Shape='Rectangle 0,0,70,28,14 | Fill Color #AllF# | Stroke Color #Pink# | StrokeWidth 1.5',
     DynamicVariables=1, Group=G, Hidden=1, LeftMouseUpAction=act('AllDay()'))
 txt('MeterAllTxt', G, 219, 416, '#T_AllDay#', StringAlign='CenterCenter', FontSize=8.5, FontWeight=800, FontColor='#Berry#')
 txt('MeterRep', G, 264, 416, '#RepInfo#', StringAlign='LeftCenter', FontSize=8.5, FontColor='#Mute#')
 txt('MeterSummary', G, 200, 446, '#Summary#', W=372, ClipString=1, StringAlign='CenterCenter', FontSize=9, FontWeight=800, FontColor='#Berry#')
 pill('BtnAdd', G, 14, 464, 372, '#AddLbl#', act('Add()'), fill='#Pink2#', hover='#Berry#', color='255,255,255', h=38, size=11)
-txt('MeterStatus', G, 200, 516, '#Status#', W=372, ClipString=1, StringAlign='CenterCenter', FontSize=8.5, FontWeight=800, FontColor='#Red#')
+txt('MeterStatus', G, 200, 516, '#Status#', W=372, ClipString=1, StringAlign='CenterCenter', FontSize=9.5, FontWeight=900, FontColor='#StatusCol#')
 # upcoming
 script('MeterUpLbl', 16, 528, '#T_Upcoming#', G)
 sec('MeterUpRef', Meter='String', MeterStyle='StyTxt', X=380, Y=OY + 538, StringAlign='Right', FontSize=8.5, FontWeight=800,

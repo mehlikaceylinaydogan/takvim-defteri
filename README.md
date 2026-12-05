@@ -22,7 +22,7 @@ Takvim Defteri bu adımları tek yere topluyor: masaüstündeki minik takvime t�
 ## ✨ Neler yapıyor?
 
 - 📅 **Minik takvim simgesi:** masaüstünde durur, üstünde bugünün tarihi yazar. Bugün etkinliğin varsa köşesinde küçük bir sayı çıkar.
-- ✍️ **Hızlı ekleme:** yaz, kategori seç, ay takviminden günü seç, istersen saat ekle.
+- ✍️ **Hızlı ekleme:** yaz, kategori seç, ay takviminden günü seç, istersen saati oklarla seç (yazmak yok, Enter'a basınca hemen eklenir).
 - 🏷️ **5 kategori**, Google'da her biri kendi renginde: 🎂 Doğum günü · ☕ Buluşma · 📚 Okul · 🩺 Randevu · ⭐ Diğer
 - 🔁 **Doğum günleri** her yıl kendiliğinden tekrarlar.
 - 👀 **Yaklaşan 4 etkinlik** widget'ın altında listelenir.
