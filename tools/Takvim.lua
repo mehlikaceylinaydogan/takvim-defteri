@@ -20,10 +20,11 @@ local armedAt = 0
 local lastDay = -1
 local status = ''
 local dayCats = {}
+local pickOpen = false
 local delItem = nil
 local lastAdd = {}
-local titleOpen = false   -- the typing box is on screen
-local pendingAdd = false  -- "Add" was pressed while the box was open: add as soon as Enter comes
+local lastSetTitle = 0
+local pendingAdd = false  -- "Add" was pressed before anything was typed: add as soon as Enter comes
 local addedAt = nil
 
 CATS = {
@@ -231,6 +232,7 @@ end
 -- ---------- views ----------
 function Show(v)
   view = v
+  pickOpen = false
   local vis = {mini = {}, add = {Panel = 1, Add = 1}, set = {Panel = 1, Set = 1}}
   for _, g in ipairs({'Panel', 'Add', 'Set'}) do
     SKIN:Bang(vis[v][g] and '!ShowMeterGroup' or '!HideMeterGroup', g)
@@ -328,6 +330,19 @@ function Draw()
   else
     set('TimeShow', L('AddTime')); set('AllF', V('Pink')); set('RepInfo', '')
   end
+  -- time picker
+  if c.k == 'dogum' then pickOpen = false end
+  local ph, pm = timeStr:match('^(%d+):(%d+)$')
+  ph, pm = tonumber(ph), tonumber(pm)
+  for h = 0, 23 do
+    local on = (h == ph)
+    set('PH' .. h .. 'B', on and V('Pink2') or '0,0,0,1'); set('PH' .. h .. 'C', on and '255,255,255' or V('Ink'))
+  end
+  for j = 0, 11 do
+    local on = (pm == 5 * j)
+    set('PM' .. j .. 'B', on and V('Pink2') or '0,0,0,1'); set('PM' .. j .. 'C', on and '255,255,255' or V('Ink'))
+  end
+  SKIN:Bang((pickOpen and view == 'add') and '!ShowMeterGroup' or '!HideMeterGroup', 'Pick')
   local w = os.date('*t', noon(sy, sm, sd)).wday
   local when = fmt('DateFmt', {d = sd, M = L('M' .. sm), W = L('D' .. w)})
   if c.k ~= 'dogum' and timeStr ~= '' then when = when .. ' · ' .. timeStr end
@@ -387,18 +402,15 @@ function Draw()
 end
 
 -- ---------- form ----------
-function OpenTitle()
-  if titleOpen then return end
-  titleOpen = true
-  SKIN:Bang('!CommandMeasure', 'MeasureTitle', 'ExecuteBatch 1')
-end
-
+-- the typing box closed without Enter: what was typed is not kept, say so
 function TitleGone()
-  titleOpen = false
+  if os.time() - lastSetTitle <= 1 then return end
+  status = L('NoEnter')
+  Draw()
 end
 
 function SetTitle()
-  titleOpen = false
+  lastSetTitle = os.time()
   title = (trim(V('NewTitle')):gsub('[\r\n]', ' '))
   status = ''
   addedAt = nil
@@ -436,23 +448,32 @@ function Today()
   Draw()
 end
 
--- the time is picked with arrows (or the mouse wheel), half an hour at a time: nothing to type
-function TimeStep(d)
+-- the time is picked from an hour list and a minute list
+function TogglePicker()
+  pickOpen = not pickOpen
   status = ''
-  if CATS[cat].k == 'dogum' then cat = 2 end
-  if timeStr == '' then
-    timeStr = '12:00'
-  elseif d ~= 0 then
-    local h, m = timeStr:match('(%d+):(%d+)')
-    local t = tonumber(h) * 60 + tonumber(m)
-    if d > 0 then t = (math.floor(t / 30) + 1) * 30 else t = (math.ceil(t / 30) - 1) * 30 end
-    t = t % 1440
-    timeStr = string.format('%02d:%02d', math.floor(t / 60) % 24, t % 60)
+  if pickOpen then
+    if CATS[cat].k == 'dogum' then cat = 2 end
+    if timeStr == '' then timeStr = '12:00' end
   end
   Draw()
 end
 
+function PickHour(h)
+  local m = timeStr:match(':(%d+)$') or '00'
+  timeStr = string.format('%02d:%s', h, m)
+  Draw()
+end
+
+function PickMin(m)
+  local h = timeStr:match('^(%d+):') or '12'
+  timeStr = string.format('%s:%02d', h, m)
+  pickOpen = false
+  Draw()
+end
+
 function AllDay()
+  pickOpen = false
   timeStr = ''
   Draw()
 end
@@ -478,18 +499,10 @@ end
 
 function Add()
   if busy then return end
-  if titleOpen then
-    -- the text is still in the box: it is added the moment Enter is pressed
-    pendingAdd = true
-    status = L('PressEnter')
-    Draw()
-    return
-  end
   if title == '' then
     pendingAdd = true
     status = L('NeedTitle')
     Draw()
-    OpenTitle()
     return
   end
   pendingAdd = false

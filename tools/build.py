@@ -158,6 +158,78 @@ RepInfo=
 Summary=
 AddLbl=Takvime ekle
 Status=
+PH0C=90,42,62
+PH0B=0,0,0,1
+PH1C=90,42,62
+PH1B=0,0,0,1
+PH2C=90,42,62
+PH2B=0,0,0,1
+PH3C=90,42,62
+PH3B=0,0,0,1
+PH4C=90,42,62
+PH4B=0,0,0,1
+PH5C=90,42,62
+PH5B=0,0,0,1
+PH6C=90,42,62
+PH6B=0,0,0,1
+PH7C=90,42,62
+PH7B=0,0,0,1
+PH8C=90,42,62
+PH8B=0,0,0,1
+PH9C=90,42,62
+PH9B=0,0,0,1
+PH10C=90,42,62
+PH10B=0,0,0,1
+PH11C=90,42,62
+PH11B=0,0,0,1
+PH12C=90,42,62
+PH12B=0,0,0,1
+PH13C=90,42,62
+PH13B=0,0,0,1
+PH14C=90,42,62
+PH14B=0,0,0,1
+PH15C=90,42,62
+PH15B=0,0,0,1
+PH16C=90,42,62
+PH16B=0,0,0,1
+PH17C=90,42,62
+PH17B=0,0,0,1
+PH18C=90,42,62
+PH18B=0,0,0,1
+PH19C=90,42,62
+PH19B=0,0,0,1
+PH20C=90,42,62
+PH20B=0,0,0,1
+PH21C=90,42,62
+PH21B=0,0,0,1
+PH22C=90,42,62
+PH22B=0,0,0,1
+PH23C=90,42,62
+PH23B=0,0,0,1
+PM0C=90,42,62
+PM0B=0,0,0,1
+PM1C=90,42,62
+PM1B=0,0,0,1
+PM2C=90,42,62
+PM2B=0,0,0,1
+PM3C=90,42,62
+PM3B=0,0,0,1
+PM4C=90,42,62
+PM4B=0,0,0,1
+PM5C=90,42,62
+PM5B=0,0,0,1
+PM6C=90,42,62
+PM6B=0,0,0,1
+PM7C=90,42,62
+PM7B=0,0,0,1
+PM8C=90,42,62
+PM8B=0,0,0,1
+PM9C=90,42,62
+PM9B=0,0,0,1
+PM10C=90,42,62
+PM10B=0,0,0,1
+PM11C=90,42,62
+PM11B=0,0,0,1
 D1X1=12
 D1P1=0,0,0,0
 D1X2=12
@@ -434,10 +506,10 @@ sec('MeasureList', UpdateRate=36000, FinishAction=act('ListDone()'), OnConnectEr
     OnRegExpErrorAction=act('ListFail()'), **web)
 inp = dict(Measure='Plugin', Plugin='InputText', FontFace='Nunito', FontSize=10, FontColor='#Ink#', SolidColor='255,255,255',
            FocusDismiss=1, DynamicVariables=1)
-# the title box stays open (and keeps what was typed) until Enter or Esc, even if another part of the widget is clicked
+# note: FocusDismiss must stay 1. While an InputText box is open the whole skin stops reacting, so a box that
+# stays open would freeze every other button of the widget
 sec('MeasureTitle', X=28, Y=OY + 104, W=344, H=24, DefaultValue='#Title#',
-    Command1='[!SetVariable NewTitle """$UserInput$"""]' + act('SetTitle()'), OnDismissAction=act('TitleGone()'),
-    **{**inp, 'FocusDismiss': 0})
+    Command1='[!SetVariable NewTitle """$UserInput$"""]' + act('SetTitle()'), OnDismissAction=act('TitleGone()'), **inp)
 sec('MeasureURL', X=20, Y=OY + 362, W=360, H=24, DefaultValue='',
     Command1='[!SetVariable NewURL """$UserInput$"""]' + act('SaveURL()'), **{**inp, 'FontSize': 9})
 
@@ -475,7 +547,7 @@ pill('BtnClose', 'Panel', 326, 16, 62, '#T_Minimize#', act("Show('mini')"))
 G = 'Add'
 script('MeterQ', 16, 72, '#T_Q#', G)
 sec('MeterTitleBg', Meter='Shape', X=14, Y=OY + 100, Shape='Rectangle 0,0,372,32,16 | Fill Color #Soft# | Stroke Color #Pink# | StrokeWidth 1.5',
-    DynamicVariables=1, Group=G, Hidden=1, LeftMouseUpAction=act('OpenTitle()'))
+    DynamicVariables=1, Group=G, Hidden=1, LeftMouseUpAction='[!CommandMeasure MeasureTitle "ExecuteBatch 1"]')
 txt('MeterTitleTxt', G, 30, 116, '#TitleShow#', W=340, ClipString=1, StringAlign='LeftCenter', FontSize=9.5, FontColor='#TitleCol#')
 for i, (n, w, col) in enumerate(CATS, 1):
     sec(f'MeterCh{i}', Meter='Shape', X=f'#T_ChX{i}#', Y=OY + 142,
@@ -507,20 +579,34 @@ for i in range(1, 43):
 # time
 txt('MeterSaat', G, 20, 416, '#T_Time#', StringAlign='LeftCenter', FontSize=9.5, FontWeight=800, FontColor='#Berry#')
 sec('MeterTimeBg', Meter='Shape', X=64, Y=OY + 402, Shape='Rectangle 0,0,112,28,14 | Fill Color #Soft# | Stroke Color #Pink# | StrokeWidth 1.5',
-    DynamicVariables=1, Group=G, Hidden=1, LeftMouseUpAction=act('TimeStep(0)'),
-    MouseScrollUpAction=act('TimeStep(1)'), MouseScrollDownAction=act('TimeStep(-1)'))
-txt('MeterTimeTxt', G, 120, 416, '#TimeShow#', StringAlign='CenterCenter', FontSize=9, FontWeight=800, FontColor='#Ink#')
-# no typing for the time: arrows move it by half an hour
-for nm, xx, al, dd, tt in [('MeterTPrev', 70, 'Left', -1, '‹'), ('MeterTNext', 172, 'Right', 1, '›')]:
-    sec(nm, Meter='String', MeterStyle='StyTxt', X=xx, Y=OY + 401, W=26, H=28, StringAlign=al, FontSize=15, FontWeight=900,
-        FontColor='#Berry#', Text=tt, Group=G, Hidden=1, SolidColor='0,0,0,1',
-        LeftMouseUpAction=act(f'TimeStep({dd})'))
+    DynamicVariables=1, Group=G, Hidden=1, LeftMouseUpAction=act('TogglePicker()'))
+txt('MeterTimeTxt', G, 106, 416, '#TimeShow#', StringAlign='CenterCenter', FontSize=9, FontWeight=800, FontColor='#Ink#')
+# little clock at the right of the time box
+sec('MeterClock', Meter='Shape', X=150, Y=OY + 409,
+    Shape='Ellipse 7,7,6 | Fill Color 0,0,0,0 | Stroke Color #Berry# | StrokeWidth 1.5',
+    Shape2='Line 7,7,7,3.5 | Stroke Color #Berry# | StrokeWidth 1.5',
+    Shape3='Line 7,7,9.5,8.5 | Stroke Color #Berry# | StrokeWidth 1.5',
+    DynamicVariables=1, Group=G, Hidden=1)
 sec('MeterAllBg', Meter='Shape', X=184, Y=OY + 402, Shape='Rectangle 0,0,70,28,14 | Fill Color #AllF# | Stroke Color #Pink# | StrokeWidth 1.5',
     DynamicVariables=1, Group=G, Hidden=1, LeftMouseUpAction=act('AllDay()'))
 txt('MeterAllTxt', G, 219, 416, '#T_AllDay#', StringAlign='CenterCenter', FontSize=8.5, FontWeight=800, FontColor='#Berry#')
 txt('MeterRep', G, 264, 416, '#RepInfo#', StringAlign='LeftCenter', FontSize=8.5, FontColor='#Mute#')
 txt('MeterSummary', G, 200, 446, '#Summary#', W=372, ClipString=1, StringAlign='CenterCenter', FontSize=9, FontWeight=800, FontColor='#Berry#')
 pill('BtnAdd', G, 14, 464, 372, '#AddLbl#', act('Add()'), fill='#Pink2#', hover='#Berry#', color='255,255,255', h=38, size=11)
+# ---- time picker: an hour list and a minute list that drop up from the time box ----
+PG = 'Pick'
+sec('MeterPickBg', Meter='Shape', X=64, Y=OY + 176, Shape='Rectangle 0,0,180,222,12 | Fill Color #Paper# | Stroke Color #Pink2# | StrokeWidth 1.5',
+    Shape2='Line 122,8,122,214 | Stroke Color #Pink# | StrokeWidth 1', DynamicVariables=1, Group=PG, Hidden=1,
+    LeftMouseUpAction='[]')
+for h in range(24):
+    col, row = divmod(h, 12)
+    sec(f'MeterPH{h}', Meter='String', MeterStyle='StyTxt', X=70 + 52 * col + 24, Y=OY + 182 + 17.5 * row, W=48, H=17, StringAlign='Center',
+        FontSize=9, FontWeight=800, FontColor=f'#PH{h}C#', SolidColor=f'#PH{h}B#', Text=f'{h:02d}', Group=PG, Hidden=1,
+        LeftMouseUpAction=act(f'PickHour({h})'))
+for j in range(12):
+    sec(f'MeterPM{j}', Meter='String', MeterStyle='StyTxt', X=190 + 24, Y=OY + 182 + 17.5 * j, W=48, H=17, StringAlign='Center',
+        FontSize=9, FontWeight=800, FontColor=f'#PM{j}C#', SolidColor=f'#PM{j}B#', Text=f'{5 * j:02d}', Group=PG, Hidden=1,
+        LeftMouseUpAction=act(f'PickMin({5 * j})'))
 txt('MeterStatus', G, 200, 516, '#Status#', W=372, ClipString=1, StringAlign='CenterCenter', FontSize=9.5, FontWeight=900, FontColor='#StatusCol#')
 # upcoming
 script('MeterUpLbl', 16, 528, '#T_Upcoming#', G)
