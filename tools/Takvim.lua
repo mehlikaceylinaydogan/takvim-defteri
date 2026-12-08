@@ -20,6 +20,7 @@ local armedAt = 0
 local lastDay = -1
 local status = ''
 local dayCats = {}
+local rows = {}
 local pickOpen = false
 local delItem = nil
 local lastAdd = {}
@@ -70,7 +71,10 @@ local function loadSaved()
   if f then
     for line in f:lines() do
       local d, k, t = line:gsub('\r', ''):match('^(%d+%-%d+%-%d+)|([^|]*)|(.*)$')
-      if d then saved[#saved + 1] = {d = d, k = k, t = t} end
+      if d then
+        local t2, tm = t:match('^(.*)|(%d%d:%d%d)$')
+        saved[#saved + 1] = {d = d, k = k, t = t2 or t, tm = tm or ''}
+      end
     end
     f:close()
   end
@@ -81,14 +85,16 @@ local function writeSaved()
   if not f then return end
   local cut = os.date('%Y-%m-%d', os.time() - 400 * 86400)
   for _, e in ipairs(saved) do
-    if e.d >= cut then f:write(e.d .. '|' .. e.k .. '|' .. e.t:gsub('[\r\n|]', ' ') .. '\n') end
+    if e.d >= cut then
+      f:write(e.d .. '|' .. e.k .. '|' .. (e.t:gsub('[\r\n|]', ' ')) .. ((e.tm or '') ~= '' and ('|' .. e.tm) or '') .. '\n')
+    end
   end
   f:close()
 end
-local function remember(d, k, t)
+local function remember(d, k, t, tm)
   loadSaved()
-  for _, e in ipairs(saved) do if e.d == d and e.t == t then e.k = k; writeSaved(); return end end
-  saved[#saved + 1] = {d = d, k = k, t = t}
+  for _, e in ipairs(saved) do if e.d == d and e.t == t then e.k = k; e.tm = tm or ''; writeSaved(); return end end
+  saved[#saved + 1] = {d = d, k = k, t = t, tm = tm or ''}
   writeSaved()
 end
 local function forget(d, t)
@@ -318,6 +324,7 @@ function Draw()
     for k = 1, 3 do
       local ci = cols[k]
       set('D' .. i .. 'P' .. k, ci and (V('Cat' .. ci .. 'Col') .. ',255') or '0,0,0,0')
+      set('D' .. i .. 'S' .. k, ci and '255' or '0')
       set('D' .. i .. 'X' .. k, tostring(12 + (k - (#cols + 1) / 2) * 6))
     end
   end
@@ -352,11 +359,24 @@ function Draw()
   set('AddLbl', lbl)
   set('Status', status)
   set('StatusCol', status:find('✓', 1, true) and V('Berry') or V('Red'))
-  -- upcoming
+  -- upcoming: Google's list plus what was added here for today or later
+  -- (Google only lists events that have not started yet, so today's earlier events would vanish)
   local badge = 0
   local todayS = os.date('%Y-%m-%d')
+  rows = {}
+  local have = {}
+  for _, it in ipairs(items) do rows[#rows + 1] = it; have[it.d .. '|' .. it.t] = true end
+  for _, e in ipairs(loadSaved()) do
+    if e.d >= todayS and not have[e.d .. '|' .. e.t] then
+      rows[#rows + 1] = {d = e.d, tm = e.tm or '', k = e.k, t = e.t, id = ''}
+    end
+  end
+  table.sort(rows, function(a, b)
+    if a.d ~= b.d then return a.d < b.d end
+    return (a.tm == '' and '' or a.tm) < (b.tm == '' and '' or b.tm)
+  end)
   for i = 1, 4 do
-    local it = items[i]
+    local it = rows[i]
     if it then
       local y, m, d = it.d:match('(%d+)-(%d+)-(%d+)')
       local lbl = dayLabel(tonumber(y), tonumber(m), tonumber(d))
@@ -371,11 +391,11 @@ function Draw()
       set('L' .. i .. 'D', ''); set('L' .. i .. 'T', ''); set('L' .. i .. 'A', '0'); set('L' .. i .. 'C', V('Pink2')); set('L' .. i .. 'X', '')
     end
   end
-  for _, it in ipairs(items) do if it.d == todayS then badge = badge + 1 end end
+  for _, it in ipairs(rows) do if it.d == todayS then badge = badge + 1 end end
   local info = ''
   if url == '' then
     info = L('InfoNoURL')
-  elseif conn == 'ok' and #items == 0 then
+  elseif conn == 'ok' and #rows == 0 then
     info = L('InfoEmpty')
   elseif conn == nil then
     info = L('InfoLoading')
@@ -492,7 +512,7 @@ local function openTemplate(c, t)
   if c.k == 'dogum' then u = u .. '&recur=' .. enc('RRULE:FREQ=YEARLY') end
   SKIN:Bang('["' .. u .. '"]')
   status = L('Opened')
-  remember(string.format('%04d-%02d-%02d', sy, sm, sd), c.k, title)
+  remember(string.format('%04d-%02d-%02d', sy, sm, sd), c.k, title, t)
   title = ''
   Draw()
 end
@@ -515,7 +535,7 @@ function Add()
   local hex = hexOf(title)
   local full = url .. '?k=' .. enc(V('Key')) .. '&is=ekle&t=' .. enc(title) .. '&th=' .. hex .. '&kat=' .. c.k ..
     '&d=' .. string.format('%04d-%02d-%02d', sy, sm, sd) .. '&s=' .. t:gsub(':', '') .. '&u=' .. nonce
-  lastAdd = {d = string.format('%04d-%02d-%02d', sy, sm, sd), k = c.k, t = title}
+  lastAdd = {d = string.format('%04d-%02d-%02d', sy, sm, sd), k = c.k, t = title, tm = t}
   sendKind = 'ekle'
   busy = true
   busyAt = os.time()
@@ -561,7 +581,7 @@ function SendDone()
       short = short .. ch
     end
     status = fmt('Added', {t = short})
-    remember(lastAdd.d, lastAdd.k, lastAdd.t)
+    remember(lastAdd.d, lastAdd.k, lastAdd.t, lastAdd.tm)
     addedAt = os.time()
     title = ''
     RefreshList()
@@ -573,7 +593,7 @@ end
 
 -- delete from the Upcoming list: first tap arms, second tap deletes
 function Del(i)
-  local it = items[i]
+  local it = rows[i]
   if busy or not it or not it.id or it.id == '' then return end
   if armed ~= i or os.time() - armedAt > 6 then
     armed = i
@@ -617,6 +637,8 @@ function ListDone()
     end
     conn = 'ok'
     listTries = 0
+    local g = io.open(V('SETTINGSPATH') .. V('Sk') .. '-gunluk.txt', 'a')
+    if g then g:write(os.date('%Y-%m-%d %H:%M:%S') .. ' liste: ' .. #items .. ' etkinlik\n'); g:close() end
     if testing then status = L('ConnTested') end
   elseif r:find('^ANAHTAR') then conn = 'key'
   elseif r:find('<') and listTries < 2 then
