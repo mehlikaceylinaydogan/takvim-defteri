@@ -4,8 +4,8 @@ let s = NSScreen.main!
 let vf = s.visibleFrame, h = s.frame.height
 let sag = vf.maxX - 24, ust = h - vf.maxY + 24   // pencerenin sag ust kosesi
 switch CommandLine.arguments.dropFirst().first ?? "mini" {
-case "mini":   print("\(Int(sag - 48)),\(Int(ust + 52))")          // sag ustteki simge
-case "kutu":   print("\(Int(sag - 440 + 220)),\(Int(ust + 268))")   // "Ne ekleyelim?" kutusu
-case "ayarlar":print("\(Int(sag - 440 + 315)),\(Int(ust + 123))")
+case "mini":   print("\(Int(sag - 39)),\(Int(ust + 43))")          // sag ustteki simge
+case "kutu":   print("\(Int(sag - 362 + 180)),\(Int(ust + 220))")   // "Ne ekleyelim?" kutusu
+case "ayarlar":print("\(Int(sag - 362 + 258)),\(Int(ust + 101))")
 default: break
 }

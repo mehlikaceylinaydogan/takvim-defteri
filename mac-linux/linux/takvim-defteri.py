@@ -22,7 +22,7 @@ WEB = next(p for p in (BURASI / 'web', BURASI.parent / 'web') if (p / 'index.htm
 VERI = pathlib.Path(os.environ.get('XDG_DATA_HOME', pathlib.Path.home() / '.local/share')) / AD / 'veri'
 ONBELLEK = pathlib.Path(os.environ.get('XDG_CACHE_HOME', pathlib.Path.home() / '.cache')) / AD
 AYAR = pathlib.Path(os.environ.get('XDG_CONFIG_HOME', pathlib.Path.home() / '.config')) / AD / 'konum.json'
-KUCUK = (96, 100)
+KUCUK = (80, 84)
 GOOGLE = 'https://script.google.com/'
 
 
@@ -60,6 +60,7 @@ class Takvim:
         s = self.web.get_settings()
         s.set_property('enable-developer-extras', bool(os.environ.get('TAKVIM_DEBUG')))
         s.set_property('allow-file-access-from-file-urls', True)
+        self.web.set_zoom_level(0.82)  # Windows'taki gibi kompakt
         self.web.set_background_color(Gdk.RGBA(0, 0, 0, 0))
         self.web.connect('decide-policy', self.gezinme)
         self.web.connect('context-menu', lambda *a: not os.environ.get('TAKVIM_DEBUG'))
@@ -156,8 +157,9 @@ class Takvim:
             # Panel ekrana sigsin: alt paneli/gorev cubugunu tasmasin
             wa = self.calisma_alani()
             self.ust = min(self.ust, wa.y + wa.height - KUCUK[1])
-            w, h = (440, 760) if self.acik else (96, 100)  # Windows'taki gibi: simge ustte, panel altinda
-            h = min(h, max(320, wa.y + wa.height - int(self.ust) - 8))
+            # Her sey %82 olcekte; acik panel ekranin en fazla %62'sini kaplar
+            w, h = (362, min(624, int(wa.height * 0.62))) if self.acik else KUCUK
+            h = min(h, max(300, wa.y + wa.height - int(self.ust) - 8))
             self.w, self.h = w, h
             self.win.set_keep_below(not self.acik)  # acikken diger pencerelerin ustune ciksin
             self.yerlestir()

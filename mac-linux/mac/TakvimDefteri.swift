@@ -20,7 +20,7 @@ final class WidgetWebView: WKWebView {
 }
 
 final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
-    let kucuk = NSSize(width: 96, height: 100)
+    let kucuk = NSSize(width: 80, height: 84)
     let google = "https://script.google.com/"
     let etiket = "io.github.mehlikaceylinaydogan.takvimdefteri"
     let ayar = UserDefaults.standard
@@ -30,7 +30,7 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     var durum: NSStatusItem!
     var girisItem: NSMenuItem!
     var sag: CGFloat = 0, ust: CGFloat = 0     // sag ust kose (ekran koordinati, y yukari)
-    var boyut = NSSize(width: 96, height: 100)
+    var boyut = NSSize(width: 80, height: 84)
     var surukBasi = NSPoint.zero
     var acik = false
 
@@ -57,6 +57,7 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         web = WidgetWebView(frame: NSRect(origin: .zero, size: boyut), configuration: cfg)
         web.setValue(false, forKey: "drawsBackground")
         web.autoresizingMask = [.width, .height]
+        web.pageZoom = 0.82   // Windows'taki gibi kompakt
         web.navigationDelegate = self
         web.uiDelegate = self
         window.contentView = web
@@ -205,9 +206,10 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
             let vf = (window.screen ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
             if ust > vf.maxY { ust = vf.maxY }
             let bos = ust - vf.minY - 8
-            if w > 200 { w = 440; h = 760 }   // acik: Windows'taki gibi simge ustte, panel altinda
-            else { w = 96; h = 100 }          // kapali: sadece simge
-            if h > bos { h = max(bos, 320) }
+            // Her sey %82 olcekte (pageZoom). Acik panel ekranin en fazla %62'sini kaplar.
+            if w > 200 { w = 362; h = min(624, (vf.height * 0.62).rounded()) }
+            else { w = 80; h = 84 }           // kapali: sadece simge
+            if h > bos { h = max(bos, 300) }
             boyut = NSSize(width: w, height: h)
             acik = w > 200
             seviye()
