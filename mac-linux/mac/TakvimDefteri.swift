@@ -14,6 +14,11 @@ final class WidgetWindow: NSWindow {
     override var canBecomeMain: Bool { true }
 }
 
+// Uygulama arka plandayken de ilk tiklama dogrudan takvime gitsin
+final class WidgetWebView: WKWebView {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     let kucuk = NSSize(width: 150, height: 160)
     let google = "https://script.google.com/"
@@ -21,7 +26,7 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     let ayar = UserDefaults.standard
 
     var window: WidgetWindow!
-    var web: WKWebView!
+    var web: WidgetWebView!
     var durum: NSStatusItem!
     var girisItem: NSMenuItem!
     var sag: CGFloat = 0, ust: CGFloat = 0     // sag ust kose (ekran koordinati, y yukari)
@@ -49,7 +54,7 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         seviye()
 
-        web = WKWebView(frame: NSRect(origin: .zero, size: boyut), configuration: cfg)
+        web = WidgetWebView(frame: NSRect(origin: .zero, size: boyut), configuration: cfg)
         web.setValue(false, forKey: "drawsBackground")
         web.autoresizingMask = [.width, .height]
         web.navigationDelegate = self
