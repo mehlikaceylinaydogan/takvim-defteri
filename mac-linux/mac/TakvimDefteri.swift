@@ -41,7 +41,7 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
 
         let ucc = WKUserContentController()
         ucc.add(self, name: "takvim")
-        ucc.addUserScript(WKUserScript(source: "window.__takvimPlatform='darwin';",
+        ucc.addUserScript(WKUserScript(source: "window.__takvimPlatform='darwin';" + olcekJS(olcek(), 100 * olcek()),
                                        injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let cfg = WKWebViewConfiguration()
         cfg.userContentController = ucc
@@ -57,7 +57,6 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         web = WidgetWebView(frame: NSRect(origin: .zero, size: boyut), configuration: cfg)
         web.setValue(false, forKey: "drawsBackground")
         web.autoresizingMask = [.width, .height]
-        web.pageZoom = olcek()
         web.navigationDelegate = self
         web.uiDelegate = self
         window.contentView = web
@@ -98,6 +97,15 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     func olcek() -> CGFloat {
         let f = (window?.screen ?? NSScreen.main ?? NSScreen.screens[0]).frame
         return max(0.45, min(1.3, min(f.width * 0.208 / 440, f.height * 0.658 / 760)))
+    }
+
+    // Takvim 440x760'lik tasarimda cizilir, CSS ile bu olcege kucultulur (yazilar orantili kalir).
+    func olcekJS(_ z: CGFloat, _ h: CGFloat) -> String {
+        "try{document.documentElement.style.setProperty('--z','\(Double(z))');document.documentElement.style.setProperty('--hh','\(Double(h / z))px')}catch(e){}"
+    }
+
+    func olcegiGonder(_ z: CGFloat, _ h: CGFloat) {
+        web.evaluateJavaScript(olcekJS(z, h), completionHandler: nil)
     }
 
     func cerceve() -> NSRect {
@@ -215,11 +223,11 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
             let bos = ust - vf.minY - 8
             // Windows'taki oranla: acik takvim ekran genisliginin %21'i, yuksekliginin %66'si kadar
             let z = olcek()
-            web.pageZoom = z
             if w > 200 { w = (440 * z).rounded(); h = (760 * z).rounded() }
             else { w = (96 * z).rounded(); h = (100 * z).rounded() }   // kapali: sadece simge
             if h > bos { h = max(bos, 300) }
             boyut = NSSize(width: w, height: h)
+            olcegiGonder(z, h)
             acik = w > 200
             seviye()
             window.setFrame(cerceve(), display: true, animate: false)

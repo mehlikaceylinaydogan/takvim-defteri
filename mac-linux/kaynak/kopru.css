@@ -39,3 +39,7 @@ html.host .up .when{font-size:12.5px}
 html.host .up .x{height:26px;min-width:28px}
 html.host .banner{padding:6px 10px;font-size:13px;margin-bottom:8px}
 html.host .note{font-size:12px;margin:8px 0 0}
+/* Olcek: takvim 440x760'lik tasarimda cizilir, yerel uygulama --z ile ekrana gore kucultur.
+   (Yakinlastirma yerine transform: WebKit'in en kucuk yazi boyutu siniri devreye girmez, oranlar bozulmaz) */
+html.host{--z:1;--hh:760px;overflow:hidden;height:100%}
+html.host body{position:absolute;top:0;right:0;left:auto;width:440px;height:var(--hh);transform:scale(var(--z));transform-origin:top right;overflow:visible}

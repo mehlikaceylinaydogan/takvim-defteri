@@ -51,7 +51,7 @@ class Takvim:
         dm = WebKit2.WebsiteDataManager(base_data_directory=str(VERI), base_cache_directory=str(ONBELLEK))
         ctx = WebKit2.WebContext.new_with_website_data_manager(dm)
         ucm = WebKit2.UserContentManager()
-        ucm.add_script(WebKit2.UserScript("window.__takvimPlatform='linux';",
+        ucm.add_script(WebKit2.UserScript("window.__takvimPlatform='linux';" + self.olcek_js(self.olcek(), 100 * self.olcek()),
                                           WebKit2.UserContentInjectedFrames.TOP_FRAME,
                                           WebKit2.UserScriptInjectionTime.START, None, None))
         ucm.connect('script-message-received::takvim', self.mesaj)
@@ -60,7 +60,6 @@ class Takvim:
         s = self.web.get_settings()
         s.set_property('enable-developer-extras', bool(os.environ.get('TAKVIM_DEBUG')))
         s.set_property('allow-file-access-from-file-urls', True)
-        self.web.set_zoom_level(self.olcek())
         self.web.set_background_color(Gdk.RGBA(0, 0, 0, 0))
         self.web.connect('decide-policy', self.gezinme)
         self.web.connect('context-menu', lambda *a: not os.environ.get('TAKVIM_DEBUG'))
@@ -80,6 +79,17 @@ class Takvim:
         d = Gdk.Display.get_default()
         g = (d.get_primary_monitor() or d.get_monitor(0)).get_geometry()
         return max(0.45, min(1.3, min(g.width * 0.208 / 440, g.height * 0.658 / 760)))
+
+    def olcek_js(self, z, h):
+        # Takvim 440x760'lik tasarimda cizilir, CSS ile bu olcege kucultulur (yazilar orantili kalir)
+        return ("try{document.documentElement.style.setProperty('--z','%.4f');"
+                "document.documentElement.style.setProperty('--hh','%.1fpx')}catch(e){}" % (z, h / z))
+
+    def js(self, kod):
+        if hasattr(self.web, 'evaluate_javascript'):
+            self.web.evaluate_javascript(kod, -1, None, None, None, None, None)
+        else:
+            self.web.run_javascript(kod, None, None, None)
 
     def konum_oku(self):
         try:
@@ -129,11 +139,7 @@ class Takvim:
     def cevap(self, id_, ok, deger):
         if not id_:
             return False
-        js = 'window.__takvimCevap(%d,%s,%s[0])' % (id_, 'true' if ok else 'false', json.dumps([deger]))
-        if hasattr(self.web, 'evaluate_javascript'):
-            self.web.evaluate_javascript(js, -1, None, None, None, None, None)
-        else:
-            self.web.run_javascript(js, None, None, None)
+        self.js('window.__takvimCevap(%d,%s,%s[0])' % (id_, 'true' if ok else 'false', json.dumps([deger])))
         return False
 
     def mesaj(self, ucm, sonuc):
@@ -165,10 +171,10 @@ class Takvim:
             self.ust = min(self.ust, wa.y + wa.height - KUCUK[1])
             # Windows'taki oranla: acik takvim ekran genisliginin %21'i, yuksekliginin %66'si kadar
             z = self.olcek()
-            self.web.set_zoom_level(z)
             w, h = (round(440 * z), round(760 * z)) if self.acik else (round(96 * z), round(100 * z))
             h = min(h, max(300, wa.y + wa.height - int(self.ust) - 8))
             self.w, self.h = w, h
+            self.js(self.olcek_js(z, h))
             self.win.set_keep_below(not self.acik)  # acikken diger pencerelerin ustune ciksin
             self.yerlestir()
             if self.acik:
