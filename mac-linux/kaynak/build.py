@@ -18,9 +18,6 @@ html, n1 = re.subn(r'<link rel="preconnect"[^>]*>\s*', '', html)
 html, n2 = re.subn(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com[^>]*>\s*', '', html)
 html, n3 = re.subn(r'<script type="application/json" id="claude-artifacts-manifest">.*?</script>\s*', '', html, flags=re.S)
 assert n2 == 1 and n3 == 1, 'kaynak HTML beklenen bicimde degil'
-# Hata duzeltmesi: gun dugmelerinin turu yoktu, bu yuzden kutuda Enter'a basinca etkinlik
-# eklenecegine ayin 1'i seciliyordu (formdaki ilk "submit" dugmesi). Kaynakta da duzeltilmeli.
-html = html.replace('cells+=`<button class="day', 'cells+=`<button type="button" class="day')
 
 css = (KOK / 'kaynak' / 'kopru.css').read_text(encoding='utf-8')
 js = (KOK / 'kaynak' / 'kopru.js').read_text(encoding='utf-8')
