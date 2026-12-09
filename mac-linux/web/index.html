@@ -452,7 +452,7 @@ function mainHTML(up){
   const first=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate();
   let cells=G.map(g=>`<span class="wd">${g}</span>`).join('')+'<span></span>'.repeat(first);
   for(let d=1;d<=days;d++){const k=ymd(new Date(y,m,d)),dt=new Date(y,m,d);
-    cells+=`<button class="day${dt<t0?' past':''}${k===ymd(t0)?' today':''}${k===F.d?' sel':''}" data-day="${k}" aria-label="${esc(longDate(dt))}">${d}${dots[d]?`<span class="dots">${[...new Set(dots[d])].slice(0,3).map(c=>`<i style="--c:var(--c-${c})"></i>`).join('')}</span>`:''}</button>`}
+    cells+=`<button type="button" class="day${dt<t0?' past':''}${k===ymd(t0)?' today':''}${k===F.d?' sel':''}" data-day="${k}" aria-label="${esc(longDate(dt))}">${d}${dots[d]?`<span class="dots">${[...new Set(dots[d])].slice(0,3).map(c=>`<i style="--c:var(--c-${c})"></i>`).join('')}</span>`:''}</button>`}
   const sd=pd(F.d),bd=F.k==='dogum';
   const summ=`${longDate(sd)}${bd?'':F.timeOn&&F.s?' · '+F.s:' · Tüm gün'} · ${catOf(F.k)[1]}`;
   let h='';
