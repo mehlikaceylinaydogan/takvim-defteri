@@ -17,6 +17,7 @@ local items = {}
 local sendKind = 'ekle'
 local armed = nil
 local armedAt = 0
+local armedId = nil  -- the event the first tap was on (the list can refresh between the two taps)
 local lastDay = -1
 local status = ''
 local dayCats = {}
@@ -375,6 +376,8 @@ function Draw()
     if a.d ~= b.d then return a.d < b.d end
     return (a.tm == '' and '' or a.tm) < (b.tm == '' and '' or b.tm)
   end)
+  -- the list moved under an armed row: disarm, so 'Delete?' never sits on another event
+  if armed and (not rows[armed] or rows[armed].id ~= armedId) then armed = nil end
   for i = 1, 4 do
     local it = rows[i]
     if it then
@@ -595,8 +598,9 @@ end
 function Del(i)
   local it = rows[i]
   if busy or not it or not it.id or it.id == '' then return end
-  if armed ~= i or os.time() - armedAt > 6 then
+  if armed ~= i or armedId ~= it.id or os.time() - armedAt > 6 then
     armed = i
+    armedId = it.id
     armedAt = os.time()
     status = L('DelHint')
     Draw()
