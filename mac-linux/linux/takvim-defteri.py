@@ -22,7 +22,7 @@ WEB = next(p for p in (BURASI / 'web', BURASI.parent / 'web') if (p / 'index.htm
 VERI = pathlib.Path(os.environ.get('XDG_DATA_HOME', pathlib.Path.home() / '.local/share')) / AD / 'veri'
 ONBELLEK = pathlib.Path(os.environ.get('XDG_CACHE_HOME', pathlib.Path.home() / '.cache')) / AD
 AYAR = pathlib.Path(os.environ.get('XDG_CONFIG_HOME', pathlib.Path.home() / '.config')) / AD / 'konum.json'
-KUCUK = (150, 160)
+KUCUK = (96, 100)
 GOOGLE = 'https://script.google.com/'
 
 
@@ -153,6 +153,11 @@ class Takvim:
         elif cmd == 'place':
             w, h = int(arg.get('width', 150)), int(arg.get('height', 160))
             self.acik = w > 200
+            # Panel ekrana sigsin: alt paneli/gorev cubugunu tasmasin
+            wa = self.calisma_alani()
+            self.ust = min(self.ust, wa.y + wa.height - KUCUK[1])
+            w, h = (440, 760) if self.acik else (96, 100)  # Windows'taki gibi: simge ustte, panel altinda
+            h = min(h, max(320, wa.y + wa.height - int(self.ust) - 8))
             self.w, self.h = w, h
             self.win.set_keep_below(not self.acik)  # acikken diger pencerelerin ustune ciksin
             self.yerlestir()

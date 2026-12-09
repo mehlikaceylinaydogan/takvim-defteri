@@ -20,7 +20,7 @@ final class WidgetWebView: WKWebView {
 }
 
 final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
-    let kucuk = NSSize(width: 150, height: 160)
+    let kucuk = NSSize(width: 96, height: 100)
     let google = "https://script.google.com/"
     let etiket = "io.github.mehlikaceylinaydogan.takvimdefteri"
     let ayar = UserDefaults.standard
@@ -30,7 +30,7 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     var durum: NSStatusItem!
     var girisItem: NSMenuItem!
     var sag: CGFloat = 0, ust: CGFloat = 0     // sag ust kose (ekran koordinati, y yukari)
-    var boyut = NSSize(width: 150, height: 160)
+    var boyut = NSSize(width: 96, height: 100)
     var surukBasi = NSPoint.zero
     var acik = false
 
@@ -199,8 +199,15 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
             cevap(id, true, "")
         case "place":
             let a = arg as? [String: Any] ?? [:]
-            let w = CGFloat((a["width"] as? NSNumber)?.doubleValue ?? 150)
-            let h = CGFloat((a["height"] as? NSNumber)?.doubleValue ?? 160)
+            var w = CGFloat((a["width"] as? NSNumber)?.doubleValue ?? 150)
+            var h = CGFloat((a["height"] as? NSNumber)?.doubleValue ?? 160)
+            // Panel ekrana sigsin: Dock'un ve ekranin altina tasmasin
+            let vf = (window.screen ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+            if ust > vf.maxY { ust = vf.maxY }
+            let bos = ust - vf.minY - 8
+            if w > 200 { w = 440; h = 760 }   // acik: Windows'taki gibi simge ustte, panel altinda
+            else { w = 96; h = 100 }          // kapali: sadece simge
+            if h > bos { h = max(bos, 320) }
             boyut = NSSize(width: w, height: h)
             acik = w > 200
             seviye()

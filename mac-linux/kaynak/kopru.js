@@ -90,6 +90,12 @@
     }
   };
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#hostQuit')) ask('quit'); });
+  // Panel acikken simgeye tiklamak paneli kapatsin (Windows'taki gibi)
+  document.addEventListener('click', e => {
+    if (e.target.closest && e.target.closest('#mini') && document.body.classList.contains('open')) {
+      e.preventDefault(); e.stopImmediatePropagation(); document.getElementById('close').click();
+    }
+  }, true);
   document.addEventListener('DOMContentLoaded', () => {
     new MutationObserver(duzenle).observe(document.body, { childList: true, subtree: true });
   });
