@@ -20,7 +20,7 @@ final class WidgetWebView: WKWebView {
 }
 
 final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
-    let kucuk = NSSize(width: 80, height: 84)
+    let kucuk = NSSize(width: 60, height: 60)
     let google = "https://script.google.com/"
     let etiket = "io.github.mehlikaceylinaydogan.takvimdefteri"
     let ayar = UserDefaults.standard
@@ -30,7 +30,7 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     var durum: NSStatusItem!
     var girisItem: NSMenuItem!
     var sag: CGFloat = 0, ust: CGFloat = 0     // sag ust kose (ekran koordinati, y yukari)
-    var boyut = NSSize(width: 80, height: 84)
+    var boyut = NSSize(width: 60, height: 60)
     var surukBasi = NSPoint.zero
     var acik = false
 
@@ -57,7 +57,7 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         web = WidgetWebView(frame: NSRect(origin: .zero, size: boyut), configuration: cfg)
         web.setValue(false, forKey: "drawsBackground")
         web.autoresizingMask = [.width, .height]
-        web.pageZoom = 0.82   // Windows'taki gibi kompakt
+        web.pageZoom = olcek()
         web.navigationDelegate = self
         web.uiDelegate = self
         window.contentView = web
@@ -91,6 +91,13 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         let f = window.frame
         sag = f.maxX; ust = f.maxY
         ayar.set(Double(sag), forKey: "sag"); ayar.set(Double(ust), forKey: "ust")
+    }
+
+    // Mehlika'nin Windows masaustunde (1920x1080) takvim 400x711 px: genisligin %20.8'i, yuksekligin %65.8'i.
+    // Ayni orani korumak icin tasarim (440x760) bu ekrana gore olceklenir.
+    func olcek() -> CGFloat {
+        let f = (window?.screen ?? NSScreen.main ?? NSScreen.screens[0]).frame
+        return max(0.45, min(1.3, min(f.width * 0.208 / 440, f.height * 0.658 / 760)))
     }
 
     func cerceve() -> NSRect {
@@ -206,9 +213,11 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
             let vf = (window.screen ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
             if ust > vf.maxY { ust = vf.maxY }
             let bos = ust - vf.minY - 8
-            // Her sey %82 olcekte (pageZoom). Acik panel ekranin en fazla %62'sini kaplar.
-            if w > 200 { w = 362; h = min(624, (vf.height * 0.62).rounded()) }
-            else { w = 80; h = 84 }           // kapali: sadece simge
+            // Windows'taki oranla: acik takvim ekran genisliginin %21'i, yuksekliginin %66'si kadar
+            let z = olcek()
+            web.pageZoom = z
+            if w > 200 { w = (440 * z).rounded(); h = (760 * z).rounded() }
+            else { w = (96 * z).rounded(); h = (100 * z).rounded() }   // kapali: sadece simge
             if h > bos { h = max(bos, 300) }
             boyut = NSSize(width: w, height: h)
             acik = w > 200

@@ -60,7 +60,7 @@ class Takvim:
         s = self.web.get_settings()
         s.set_property('enable-developer-extras', bool(os.environ.get('TAKVIM_DEBUG')))
         s.set_property('allow-file-access-from-file-urls', True)
-        self.web.set_zoom_level(0.82)  # Windows'taki gibi kompakt
+        self.web.set_zoom_level(self.olcek())
         self.web.set_background_color(Gdk.RGBA(0, 0, 0, 0))
         self.web.connect('decide-policy', self.gezinme)
         self.web.connect('context-menu', lambda *a: not os.environ.get('TAKVIM_DEBUG'))
@@ -74,6 +74,12 @@ class Takvim:
         d = Gdk.Display.get_default()
         m = d.get_primary_monitor() or d.get_monitor(0)
         return m.get_workarea()
+
+    def olcek(self):
+        # Mehlika'nin Windows masaustunde (1920x1080) takvim 400x711 px: genisligin %20.8'i, yuksekligin %65.8'i.
+        d = Gdk.Display.get_default()
+        g = (d.get_primary_monitor() or d.get_monitor(0)).get_geometry()
+        return max(0.45, min(1.3, min(g.width * 0.208 / 440, g.height * 0.658 / 760)))
 
     def konum_oku(self):
         try:
@@ -157,8 +163,10 @@ class Takvim:
             # Panel ekrana sigsin: alt paneli/gorev cubugunu tasmasin
             wa = self.calisma_alani()
             self.ust = min(self.ust, wa.y + wa.height - KUCUK[1])
-            # Her sey %82 olcekte; acik panel ekranin en fazla %62'sini kaplar
-            w, h = (362, min(624, int(wa.height * 0.62))) if self.acik else KUCUK
+            # Windows'taki oranla: acik takvim ekran genisliginin %21'i, yuksekliginin %66'si kadar
+            z = self.olcek()
+            self.web.set_zoom_level(z)
+            w, h = (round(440 * z), round(760 * z)) if self.acik else (round(96 * z), round(100 * z))
             h = min(h, max(300, wa.y + wa.height - int(self.ust) - 8))
             self.w, self.h = w, h
             self.win.set_keep_below(not self.acik)  # acikken diger pencerelerin ustune ciksin
