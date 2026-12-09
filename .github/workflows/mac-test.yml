@@ -1,0 +1,43 @@
+name: Mac testi
+on:
+  push:
+    branches: [mac-linux, main]
+    paths: ['mac-linux/**', '.github/workflows/mac-test.yml']
+  workflow_dispatch:
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kurulum (kullanicinin calistiracagi komutun aynisi)
+        run: bash mac-linux/mac/kur.sh
+      - name: Acildi mi?
+        run: |
+          sleep 10
+          pgrep -x TakvimDefteri && echo "Uygulama calisiyor"
+          mkdir -p ekran
+          screencapture -x ekran/1-kapali.png
+      - name: Simgeye tikla, panel acilsin
+        run: |
+          brew install cliclick >/dev/null
+          MINI=$(swift mac-linux/test/konum.swift mini); echo "simge: $MINI"
+          cliclick c:$MINI; sleep 4
+          screencapture -x ekran/2-acik.png
+      - name: Etkinlik yaz ve ekle (klavye calisiyor mu?)
+        run: |
+          KUTU=$(swift mac-linux/test/konum.swift kutu)
+          cliclick c:$KUTU w:500 t:"GitHub Mac testi" w:300 kp:return; sleep 3
+          screencapture -x ekran/3-eklendi.png
+      - name: Ayarlar
+        run: |
+          cliclick c:$(swift mac-linux/test/konum.swift ayarlar); sleep 3
+          screencapture -x ekran/4-ayarlar.png
+          pgrep -x TakvimDefteri && echo "Hala calisiyor"
+      - name: Cokme kaydi
+        if: always()
+        run: ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i takvim || echo "cokme yok"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-ekran-goruntuleri
+          path: ekran/

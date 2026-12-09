@@ -1,0 +1,11 @@
+@font-face{font-family:'Nunito';src:url(fonts/Nunito-Bold.ttf) format('truetype');font-weight:400 700;font-style:normal}
+@font-face{font-family:'Nunito';src:url(fonts/Nunito-ExtraBold.ttf) format('truetype');font-weight:800;font-style:normal}
+@font-face{font-family:'Nunito';src:url(fonts/Nunito-Black.ttf) format('truetype');font-weight:900;font-style:normal}
+@font-face{font-family:'Cormorant Garamond';src:url(fonts/CormorantGaramond-BoldItalic.ttf) format('truetype');font-weight:400 700;font-style:italic}
+/* Masaustu: arka plan seffaf, pencere ya simge ya panel boyutunda */
+html.host,html.host body{background:transparent!important}
+html.host .desk,html.host .ibar,html.host .idea,html.host #goIdea,html.host #goWidget,html.host #notifOn,html.host #toWindow,html.host #install{display:none!important}
+html.host body.app .mini{cursor:pointer}
+html.host .ph{cursor:grab;user-select:none;-webkit-user-select:none}
+html.host .ph button{cursor:pointer}
+html.host .panel{box-shadow:0 8px 22px rgba(120,20,70,.22)}

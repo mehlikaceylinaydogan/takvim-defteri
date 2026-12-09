@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Takvim Defteri</title>
+<style>
+@font-face{font-family:'Nunito';src:url(fonts/Nunito-Bold.ttf) format('truetype');font-weight:400 700;font-style:normal}
+@font-face{font-family:'Nunito';src:url(fonts/Nunito-ExtraBold.ttf) format('truetype');font-weight:800;font-style:normal}
+@font-face{font-family:'Nunito';src:url(fonts/Nunito-Black.ttf) format('truetype');font-weight:900;font-style:normal}
+@font-face{font-family:'Cormorant Garamond';src:url(fonts/CormorantGaramond-BoldItalic.ttf) format('truetype');font-weight:400 700;font-style:italic}
+/* Masaustu: arka plan seffaf, pencere ya simge ya panel boyutunda */
+html.host,html.host body{background:transparent!important}
+html.host .desk,html.host .ibar,html.host .idea,html.host #goIdea,html.host #goWidget,html.host #notifOn,html.host #toWindow,html.host #install{display:none!important}
+html.host body.app .mini{cursor:pointer}
+html.host .ph{cursor:grab;user-select:none;-webkit-user-select:none}
+html.host .ph button{cursor:pointer}
+html.host .panel{box-shadow:0 8px 22px rgba(120,20,70,.22)}
+</style>
+<script>
+/* Takvim Defteri masaustu koprusu (Mac ve Linux).
+   Takvimin HTML'i Claude masaustu uygulamasinin "desktop" arayuzunu bekliyor.
+   Bu dosya ayni arayuzu, kucuk yerel uygulamaya (Swift / Python) baglanarak saglar.
+   Boylece takvimin kendisi Windows'takiyle ve Claude'daki surumle ayni kalir. */
+(() => {
+  const plat = window.__takvimPlatform || 'linux';
+  document.documentElement.classList.add('host', 'host-' + plat);
+  // Yerel tarafa mesaj: { id, cmd, arg }. Cevap window.__takvimCevap(id, ok, deger) ile gelir.
+  const post = m => window.webkit.messageHandlers.takvim.postMessage(JSON.stringify(m));
+  let n = 0; const bekleyen = new Map();
+  window.__takvimCevap = (id, ok, val) => {
+    const w = bekleyen.get(id); if (!w) return; bekleyen.delete(id);
+    ok ? w.res(val) : w.rej(new Error(String(val)));
+  };
+  const ask = (cmd, arg) => new Promise((res, rej) => { const id = ++n; bekleyen.set(id, { res, rej }); post({ id, cmd, arg }); });
+  const emitter = () => { const h = {}; return { on(e, f) { (h[e] || (h[e] = [])).push(f); return this; }, emit(e, ...a) { (h[e] || []).forEach(f => f(...a)); } }; };
+
+  // Takvim her zaman "kucuk simge <-> acik panel" modunda calisir; pencereyi yerel taraf boyutlandirir.
+  try { localStorage.setItem('td-mode', 'window'); } catch (e) {}
+
+  const desk = {
+    os: { platform: async () => plat },
+    // Takvim Google'a curl ile gider; burada istegi yerel uygulama yapar (yalnizca script.google.com).
+    childProcess: {
+      spawn(cmd, args) {
+        const p = emitter(); p.stdout = emitter();
+        const url = args[args.length - 1];
+        ask('http', url).then(t => { p.stdout.emit('data', t); p.emit('close', 0); }, () => p.emit('close', 1));
+        return p;
+      }
+    },
+    permissions: {
+      state: async k => k ? (k === 'overlay' ? 'denied' : 'granted') : { overlay: 'denied', notifications: 'granted', 'full-access': 'granted' },
+      request: async list => Object.fromEntries(list.map(k => [k, k === 'overlay' ? 'denied' : 'granted'])),
+      manage: async () => {}
+    },
+    window: {
+      place: o => ask('place', { width: o.width, height: o.height }),
+      setOptions: async () => ({ applied: 'now' }),
+      getOptions: async () => ({ applied: {} }),
+      setIgnoreMouseEvents: async () => {}
+    },
+    notification: { show: o => ask('notify', String(o.body || '')) }
+  };
+  window.claude = { use: async name => name === 'desktop' ? desk : null };
+
+  // Panoya kopyalama
+  try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: t => ask('copy', String(t)) } }); } catch (e) {}
+
+  // Baglantilar varsayilan tarayicida acilsin
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (!a || !/^https?:/i.test(a.href)) return;
+    e.preventDefault(); ask('open', a.href);
+  }, true);
+
+  // Surukleme: simgeyi ya da acik panelin basligini tutup tasi
+  let dr = null, moved = false;
+  document.addEventListener('mousedown', e => {
+    moved = false;
+    if (e.button !== 0) return;
+    const t = e.target, mini = t.closest('#mini'), head = t.closest('.ph') && !t.closest('button,input,a');
+    if (!mini && !head) return;
+    dr = { x: e.screenX, y: e.screenY };
+    if (head) e.preventDefault();
+  }, true);
+  document.addEventListener('mousemove', e => {
+    if (!dr) return;
+    const dx = e.screenX - dr.x, dy = e.screenY - dr.y;
+    if (!moved && Math.hypot(dx, dy) < 4) return;
+    if (!moved) { moved = true; post({ cmd: 'drag', arg: { phase: 'start' } }); if (plat === 'linux') { dr = null; return; } }
+    post({ cmd: 'drag', arg: { phase: 'move', dx, dy } });
+  }, true);
+  document.addEventListener('mouseup', () => { if (dr && moved) post({ cmd: 'drag', arg: { phase: 'end' } }); dr = null; }, true);
+  document.addEventListener('click', e => {
+    if (moved && e.target.closest && e.target.closest('#mini')) { e.preventDefault(); e.stopImmediatePropagation(); moved = false; }
+  }, true);
+
+  // Ayarlar'a "Kapat" dugmesi, Mac'te Ctrl yerine Cmd
+  const duzenle = () => {
+    const pb = document.getElementById('pb'); if (!pb) return;
+    if (plat === 'darwin') {
+      const w = document.createTreeWalker(pb, NodeFilter.SHOW_TEXT);
+      for (let x; (x = w.nextNode());) if (x.nodeValue.includes('Ctrl+')) x.nodeValue = x.nodeValue.replace(/Ctrl\+/g, '⌘');
+    }
+    if (document.getElementById('back') && !document.getElementById('hostQuit')) {
+      const set = pb.querySelector('.set');
+      if (set) set.insertAdjacentHTML('beforeend', '<hr><div class="row"><button class="sm" id="hostQuit">Takvimi kapat</button><span class="st">' +
+        (plat === 'darwin' ? 'Menü çubuğundaki 📅 simgesinden de açıp kapatabilirsin.' : 'Uygulamalar menüsünden “Takvim Defteri” ile yeniden açarsın.') + '</span></div>');
+    }
+  };
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#hostQuit')) ask('quit'); });
+  document.addEventListener('DOMContentLoaded', () => {
+    new MutationObserver(duzenle).observe(document.body, { childList: true, subtree: true });
+  });
+})();
+</script>
+<style>
+/* VOICE everyday and sweet: Ders Defteri's little sister, a desk calendar that lives in the screen's corner
+   IDEA a tear-off pastel calendar page with rings and today's date, opens into a quick "add to Google Calendar" card
+   PICTURE the calendar page itself, bobbing; opened, the month grid with coloured event dots
+   COLOUR bubblegum pink (or the chosen pastel) cover, white page, berry ink, five category colours from Google Calendar
+   TYPE Nunito heavy for the cute voice, Cormorant Garamond italic for titles
+   LAYOUT widget: small calendar top right; opened: a 420x720 panel from that corner; browser: the same over a soft desk */
+:root{color-scheme:light dark;--bg:light-dark(#fffafc,#24171d);--ink:light-dark(#5a2a3e,#f8e8ef);--mute:light-dark(#a07186,#cfa9bb);--line:light-dark(#f6dce7,#3e2a33);--soft:light-dark(#fff1f6,#2e1e25);--pink:#f7c6d9;--pink2:#e58fb1;--berry:light-dark(#b9557f,#ffb3cf);--red:light-dark(#c2185b,#ff7fb0);--desk:light-dark(#fdeef4,#140d10);--script:'Cormorant Garamond',Georgia,serif;
+--c-dogum:#ef8f8f;--c-bulusma:#b36bd4;--c-okul:#3fa9e0;--c-randevu:#4fbf86;--c-diger:#f0bd2c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-tone=mavi]{--pink:#c9def7;--pink2:#7ea7dc}:root[data-tone=yesil]{--pink:#c8ead5;--pink2:#69b98b}
+:root[data-tone=sari]{--pink:#f8e5ad;--pink2:#ddb040}:root[data-tone=lila]{--pink:#dfd0f4;--pink2:#a687d8}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;scrollbar-width:none}body::-webkit-scrollbar{display:none}
+body{background:var(--desk);color:var(--ink);font:15px/1.5 Nunito,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+html.widget,body.widget{background:transparent!important;color-scheme:normal}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pink2);outline-offset:2px}
+.desk{padding:40px max(5vw,16px);max-width:560px}
+.desk h1{font:italic 700 clamp(36px,6vw,52px)/1.05 var(--script);margin:0 0 10px;color:var(--berry)}
+.desk p{margin:0 0 14px;max-width:46ch}
+body.widget .desk,body.app .desk{display:none}
+body.app .mini{right:auto;left:50%;top:50%;margin:-36px 0 0 -32px}
+.mini{position:fixed;right:20px;top:20px;width:64px;height:72px;border:0;background:transparent;padding:0;z-index:5}
+body.widget .mini{right:10px;top:10px;margin:0}
+.mini svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 3px 3px rgba(176,33,95,.3))}
+.mini .badge{position:absolute;top:-4px;right:-6px;background:var(--red);color:#fff;font-weight:900;font-size:11px;line-height:16px;min-width:18px;border-radius:10px;padding:0 4px;border:2px solid #fff}
+.mini .badge:empty{display:none}
+@media(prefers-reduced-motion:no-preference){.mini svg{animation:bob 3.2s ease-in-out infinite}.nobob .mini svg{animation:none}.mini:hover svg{animation:wig .6s ease-in-out infinite}.open .panel{animation:grow .28s cubic-bezier(.2,.9,.3,1.2);transform-origin:top right}}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-3px) rotate(4deg)}}
+@keyframes wig{0%,100%{transform:rotate(-6deg) scale(1.05)}50%{transform:rotate(6deg) scale(1.05)}}
+@keyframes grow{from{transform:scale(.15);opacity:.4}to{transform:none;opacity:1}}
+.open .mini{display:none}
+.panel{position:fixed;right:16px;top:16px;width:min(420px,calc(100% - 32px));height:min(720px,calc(100% - 32px));background:var(--bg);border-radius:22px;box-shadow:0 18px 50px rgba(120,20,70,.25);display:none;grid-template-rows:auto minmax(0,1fr);overflow:hidden;border:3px solid var(--pink)}
+body.widget .panel{inset:0;width:auto;height:auto;box-shadow:none}
+.open .panel{display:grid}
+.ph{position:relative;background:var(--pink);color:#5a2a3e;padding:12px 10px 16px 14px;display:flex;align-items:center;gap:8px}
+body.widget .ph{app-region:drag;-webkit-app-region:drag}
+.ph::after{content:'';position:absolute;left:0;right:0;bottom:-7px;height:8px;background:radial-gradient(circle at 7px 0,var(--pink) 6px,transparent 6.5px) 0 0/14px 8px repeat-x;z-index:1}
+.ph b{font:italic 700 27px/1 var(--script);flex:1}
+.ph button{border:0;background:rgba(255,255,255,.6);border-radius:20px;height:34px;padding:0 12px;font-weight:800;font-size:14px;color:#3a1027}
+.ph button:hover{background:#fff}
+body.widget .ph button{app-region:no-drag;-webkit-app-region:no-drag}
+.pb{overflow-y:auto;padding:18px 14px 20px;scrollbar-width:thin;scrollbar-color:var(--pink) transparent}
+.pb::-webkit-scrollbar{width:6px}.pb::-webkit-scrollbar-thumb{background:var(--pink);border-radius:6px}
+.lbl{font:italic 700 21px/1.2 var(--script);color:var(--berry);margin:10px 2px 6px;display:flex;align-items:baseline;gap:8px}
+.lbl .lnk{margin-left:auto;font:800 13px Nunito,sans-serif}
+.lbl:first-child{margin-top:0}
+input[type=text],input[type=url],input[type=time],textarea{border:1.5px solid var(--line);background:var(--bg);border-radius:20px;padding:8px 14px;font-size:16px;min-height:42px;width:100%}
+.ttl{font-weight:800}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0 12px}
+.chip{border:1.5px solid var(--c);background:var(--bg);border-radius:20px;padding:4px 9px 4px 7px;font-weight:800;font-size:12.5px;min-height:36px;display:flex;align-items:center;gap:6px}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.chip.on{background:var(--c);color:#fff;border-color:var(--c)}.chip.on i{background:#fff}
+.cal{background:var(--soft);border-radius:18px;padding:12px 10px 10px}
+.mh{display:flex;align-items:center;gap:4px;margin:0 4px 6px}
+.mh b{font:italic 700 22px/1 var(--script);color:var(--berry);flex:1}
+.mh button{border:0;background:var(--bg);border-radius:16px;min-width:36px;height:34px;font-weight:800;font-size:13px;color:var(--berry);padding:0 10px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
+.grid .wd{font-size:11.5px;font-weight:800;color:var(--mute);padding:2px 0 4px}
+.day{border:0;background:transparent;height:38px;border-radius:50%;font-weight:800;font-size:14px;position:relative;width:38px;justify-self:center;padding:0}
+.day:hover{background:var(--bg)}
+.day.past{color:var(--mute)}
+.day.today{box-shadow:inset 0 0 0 2px var(--red);color:var(--red)}
+.day.sel{background:var(--pink2);color:#fff;box-shadow:none}
+.day .dots{position:absolute;left:0;right:0;bottom:3px;display:flex;justify-content:center;gap:2px}
+.day .dots i{width:4px;height:4px;border-radius:50%;background:var(--c)}
+.day.sel .dots i{background:#fff}
+.trow{display:flex;align-items:center;gap:8px;margin:12px 2px 4px;flex-wrap:wrap}
+.trow>span:first-child{font-weight:800;color:var(--berry);margin-right:4px}
+.trow input{width:110px;text-align:center;font-weight:800;background:var(--soft)}
+.tog{border:1.5px solid var(--line);background:var(--bg);border-radius:20px;padding:0 14px;min-height:40px;font-weight:800;font-size:14px}
+.tog.on{background:var(--pink2);border-color:var(--pink2);color:#fff}
+.hint{font-size:13px;color:var(--mute)}
+.summ{text-align:center;font-weight:800;font-size:13.5px;color:var(--berry);margin:8px 0}
+.btn{border:0;background:var(--pink2);color:#fff;border-radius:22px;padding:10px 16px;font-weight:900;font-size:16px;min-height:46px}
+.btn.wide{width:100%}
+.btn.red{background:var(--red)}
+.btn:disabled{opacity:.55;cursor:default}
+.gl{display:block;text-align:center;font-weight:800;font-size:14px;color:var(--berry);margin:8px 0 0}
+.lnk{border:0;background:none;color:var(--berry);font-weight:800;padding:6px 4px;min-height:34px}
+.up{list-style:none;margin:0;padding:0}
+.up li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:5px 2px;border-bottom:1px dashed var(--line);font-size:14px;min-height:40px}
+.up .when{min-width:96px;display:flex;align-items:center;gap:6px;font-weight:800;color:var(--berry);white-space:nowrap;font-size:13.5px}
+.up .when i{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
+.up .tx{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up .tx small{color:var(--mute);font-weight:700;margin-left:4px}
+.up .x{border:0;background:transparent;color:var(--mute);border-radius:14px;min-width:34px;height:32px;font-weight:900}
+.up .x:hover{background:var(--soft);color:var(--red)}
+.up .x.arm{background:var(--red);color:#fff;padding:0 10px}
+.none{color:var(--mute);background:var(--soft);border-radius:14px;padding:12px;font-size:14px}
+.note{font-size:12.5px;color:var(--mute);margin:6px 2px 0}
+.banner{background:var(--soft);border:2px dashed var(--pink);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+.idea{background:var(--soft);border-radius:14px;padding:12px;margin:0 0 12px;white-space:pre-wrap;font-size:14.5px}
+.idea:empty{display:none}
+.ibar{display:flex;gap:6px;margin:14px 0 0}
+.ibar .btn{font-size:14px;min-height:42px}
+.set h3{margin:4px 0 6px;font-size:18px;font-weight:900}
+.set ol{padding-left:20px;margin:6px 0 10px;font-size:14px}
+.set ol li{margin-bottom:8px}
+.set .row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center}
+.set .st{font-size:13px;color:var(--mute)}
+.set .ok{color:var(--c-randevu);font-weight:800}
+.set hr{border:0;border-top:2px dashed var(--line);margin:16px 0}
+.sm{border:1.5px solid var(--line);background:var(--bg);border-radius:16px;padding:5px 12px;font-size:13.5px;font-weight:800;min-height:36px;color:var(--berry);text-decoration:none;display:inline-flex;align-items:center}
+.sm:hover{background:var(--soft)}
+.sw{width:34px;height:34px;border-radius:50%;border:3px solid transparent;padding:0}
+.sw.on{border-color:var(--ink)}
+pre.code{max-height:160px;overflow:auto;background:var(--soft);border-radius:12px;padding:10px;font-size:11.5px;white-space:pre;margin:6px 0}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:14px;display:none;gap:10px;align-items:center;z-index:9;max-width:calc(100% - 24px);font-size:14px;font-weight:700}
+.toast.show{display:flex}
+.toast a,.toast button{flex:none;border:0;background:var(--pink);color:#3a1027;border-radius:10px;padding:4px 10px;font-weight:800;text-decoration:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="desk">
+  <h1>Takvim Defteri</h1>
+  <p>Sağ üstteki minik takvime tıkla, ne olduğunu yaz, günü seç: Google Takvim'ine gitsin.</p>
+  <button class="btn" id="install" hidden>Masaüstüne kur</button>
+</div>
+<button class="mini" id="mini" aria-label="Takvimi aç">
+  <svg viewBox="0 0 110 124" aria-hidden="true">
+    <rect x="12" y="16" width="90" height="102" rx="16" style="fill:var(--pink2)"/>
+    <rect x="8" y="12" width="90" height="102" rx="16" fill="#fff" style="stroke:var(--pink2)" stroke-width="3"/>
+    <path d="M8 28a16 16 0 0 1 16-16h58a16 16 0 0 1 16 16v14H8z" style="fill:var(--pink)"/>
+    <g fill="#fff" style="stroke:var(--pink2)" stroke-width="3"><rect x="28" y="2" width="8" height="20" rx="4"/><rect x="70" y="2" width="8" height="20" rx="4"/></g>
+    <text id="miniM" x="53" y="38" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="900" font-size="12" fill="#fff" letter-spacing="1">ARA</text>
+    <text id="miniD" x="53" y="84" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="900" font-size="36" fill="#5a2a3e">4</text>
+    <g fill="#f7a8c4" opacity=".8"><ellipse cx="26" cy="92" rx="7" ry="4"/><ellipse cx="80" cy="92" rx="7" ry="4"/></g>
+    <path d="M53 104c-5-3.5-7-6-7-8a3 3 0 0 1 7-1.2 3 3 0 0 1 7 1.2c0 2-2 4.5-7 8z" style="fill:var(--pink2)"/>
+  </svg>
+  <span class="badge" id="badge"></span>
+</button>
+<section class="panel" id="panel" aria-label="Takvim">
+  <header class="ph"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="3" y="5" width="24" height="22" rx="6" fill="#fff" style="stroke:var(--pink2)" stroke-width="2"/><path d="M3 11a6 6 0 0 1 6-6h12a6 6 0 0 1 6 6v2H3z" style="fill:var(--pink2)"/><rect x="9" y="2" width="3" height="7" rx="1.5" style="fill:var(--pink2)"/><rect x="18" y="2" width="3" height="7" rx="1.5" style="fill:var(--pink2)"/><path d="M15 23c-2.4-1.7-3.4-2.9-3.4-3.9a1.6 1.6 0 0 1 3.4-.6 1.6 1.6 0 0 1 3.4.6c0 1-1 2.2-3.4 3.9z" style="fill:var(--pink2)"/></svg><b>Takvimim</b><button id="goIdea">Fikir ver</button><button id="goSet">Ayarlar</button><button id="close">Küçült</button></header>
+  <div class="pb" id="pb"></div>
+</section>
+<div class="toast" id="toast"><span id="toastT"></span><a id="toastA" href="#" target="_blank" rel="noopener" hidden>Google'da aç</a><button id="undo" hidden>Geri al</button></div>
+<script type="text/plain" id="gcode">// Takvim Defteri: masaustundeki takvimden Google Takvim'e etkinlik ekler.
+// Bu kodu script.google.com'da yeni bir projeye yapistir, kaydet ve
+// "Web uygulamasi" olarak dagit (Erisim: Herkes). Anahtari kimseyle paylasma.
+
+var ANAHTAR = 'ANAHTAR_BURAYA';
+
+var KAT = {
+  dogum:   { renk: CalendarApp.EventColor.PALE_RED,   isaret: '🎂' },
+  bulusma: { renk: CalendarApp.EventColor.MAUVE,      isaret: '☕' },
+  okul:    { renk: CalendarApp.EventColor.CYAN,       isaret: '📚' },
+  randevu: { renk: CalendarApp.EventColor.PALE_GREEN, isaret: '🩺' },
+  diger:   { renk: CalendarApp.EventColor.YELLOW,     isaret: '⭐' }
+};
+var RENKTEN = { '4': 'dogum', '3': 'bulusma', '7': 'okul', '2': 'randevu', '5': 'diger' };
+
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.k !== ANAHTAR) return yaz('ANAHTAR');
+  try {
+    if (p.is === 'ekle') return yaz(ekle(p));
+    if (p.is === 'sil') return yaz(sil(p));
+    return yaz(liste());
+  } catch (err) {
+    return yaz('HATA ' + err.message);
+  }
+}
+
+function cozHex(h) {
+  var b = [];
+  for (var i = 0; i + 1 < h.length; i += 2) {
+    var v = parseInt(h.substr(i, 2), 16);
+    b.push(v > 127 ? v - 256 : v);
+  }
+  return Utilities.newBlob(b).getDataAsString('UTF-8');
+}
+
+function yaz(s) {
+  return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.TEXT);
+}
+
+function ekle(p) {
+  var ad = String(p.th ? cozHex(p.th) : (p.t || '')).trim().slice(0, 200);
+  var saat = String(p.s || '');
+  if (/^\d{4}$/.test(saat)) saat = saat.slice(0, 2) + ':' + saat.slice(2);
+  if (!ad) return 'HATA Baslik bos';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.d || '')) return 'HATA Tarih anlasilmadi';
+  var kilit = LockService.getScriptLock();
+  kilit.waitLock(15000);
+  try {
+    var onbellek = CacheService.getScriptCache();
+    if (p.u && onbellek.get('u' + p.u)) return 'TAMAM';
+    var cal = CalendarApp.getDefaultCalendar();
+    var tz = cal.getTimeZone();
+    var kat = p.kat || p.c;
+    var k = KAT[kat] ? kat : 'diger';
+    var baslik = KAT[k].isaret + ' ' + ad;
+    var gun = Utilities.parseDate(p.d + ' 12:00', Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+    var ev;
+    if (k === 'dogum') {
+      ev = cal.createAllDayEventSeries(baslik, gun, CalendarApp.newRecurrence().addYearlyRule());
+    } else if (/^\d{2}:\d{2}$/.test(saat)) {
+      var bas = Utilities.parseDate(p.d + ' ' + saat, tz, 'yyyy-MM-dd HH:mm');
+      ev = cal.createEvent(baslik, bas, new Date(bas.getTime() + 3600000));
+    } else {
+      ev = cal.createAllDayEvent(baslik, gun);
+    }
+    ev.setColor(KAT[k].renk);
+    if (p.u) onbellek.put('u' + p.u, '1', 21600);
+    return 'TAMAM';
+  } finally {
+    kilit.releaseLock();
+  }
+}
+
+function sil(p) {
+  var id = p.ih ? cozHex(p.ih) : String(p.id || '');
+  if (!id) return 'HATA Etkinlik bulunamadi';
+  var ev = CalendarApp.getDefaultCalendar().getEventById(id);
+  if (!ev) return 'SILINDI';
+  if (ev.isRecurringEvent()) ev.getEventSeries().deleteEventSeries();
+  else ev.deleteEvent();
+  return 'SILINDI';
+}
+
+function liste() {
+  var cal = CalendarApp.getDefaultCalendar();
+  var tz = cal.getTimeZone();
+  var simdi = new Date();
+  var bugun = Utilities.parseDate(Utilities.formatDate(simdi, tz, 'yyyy-MM-dd') + ' 00:00', tz, 'yyyy-MM-dd HH:mm');
+  var evs = cal.getEvents(bugun, new Date(bugun.getTime() + 60 * 86400000));
+  var satirlar = [];
+  for (var i = 0; i < evs.length && satirlar.length < 20; i++) {
+    var ev = evs[i];
+    var tum = ev.isAllDayEvent();
+    var bas = tum ? ev.getAllDayStartDate() : ev.getStartTime();
+    if (!tum && ev.getEndTime() < simdi) continue;
+    var ad = ev.getTitle();
+    var k = RENKTEN[ev.getColor()] || '';
+    for (var key in KAT) {
+      if (ad.indexOf(KAT[key].isaret + ' ') === 0) { ad = ad.slice(KAT[key].isaret.length + 1); k = key; }
+    }
+    satirlar.push([
+      Utilities.formatDate(bas, tum ? Session.getScriptTimeZone() : tz, 'yyyy-MM-dd'),
+      tum ? '' : Utilities.formatDate(bas, tz, 'HH:mm'),
+      k,
+      ad.replace(/[|\r\n]+/g, ' '),
+      ev.getId()
+    ].join('|'));
+  }
+  return 'LISTE\n' + satirlar.join('\n');
+}
+</script>
+<script>
+{
+const CATS=[['dogum','Doğum günü','🎂'],['bulusma','Buluşma','☕'],['okul','Okul','📚'],['randevu','Randevu','🩺'],['diger','Diğer','⭐']];
+const TONES=[['pembe','#e58fb1'],['mavi','#7ea7dc'],['yesil','#69b98b'],['sari','#ddb040'],['lila','#a687d8']];
+const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+const MI=['OCA','ŞUB','MAR','NİS','MAY','HAZ','TEM','AĞU','EYL','EKİ','KAS','ARA'];
+const MS=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+const DS=['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'],DL=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'],G=['Pt','Sa','Ça','Pe','Cu','Ct','Pz'];
+const DAY=864e5,MIN=6e4;
+const BIG={width:420,height:720};
+const OPTS={frame:false,transparent:true,alwaysOnTop:false,hasShadow:false,roundedCorners:false,resizable:false,width:BIG.width,height:BIG.height};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const catOf=k=>CATS.find(c=>c[0]===k)||CATS[4];
+const hex=s=>[...new TextEncoder().encode(s)].map(b=>b.toString(16).padStart(2,'0')).join('');
+const longDate=d=>`${d.getDate()} ${MONTHS[d.getMonth()]} ${DL[d.getDay()]}`;
+/* ---------- state ---------- */
+function seed(){
+  const at=n=>{const d=today();d.setDate(d.getDate()+n);return ymd(d)};
+  return{sample:true,upd:0,ev:[
+    {id:uid(),t:'Ayşe',k:'dogum',d:at(0),s:'',at:Date.now()},
+    {id:uid(),t:'Ece ile kahve',k:'bulusma',d:at(1),s:'14:30',at:Date.now()},
+    {id:uid(),t:'Final sınavı',k:'okul',d:at(13),s:'10:00',at:Date.now()},
+    {id:uid(),t:'Diş kontrolü',k:'randevu',d:at(20),s:'09:15',at:Date.now()}]};
+}
+let S,L={};
+try{S=JSON.parse(localStorage.getItem('td-state'))}catch(e){}
+if(!S||!Array.isArray(S.ev))S=seed();
+try{L=JSON.parse(localStorage.getItem('td-local'))||{}}catch(e){}
+L={url:'',key:'',tone:'pembe',bob:true,g:[],gAt:0,err:'',n:{},...L};
+if(!L.key){L.key=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');saveL()}
+let F={t:'',k:'bulusma',d:ymd(today()),s:'',timeOn:false},month=today(),view='main',isOpen=false,widget=false,busy=false,arm=null,undoSnap=null,ideaText='';
+month.setDate(1);
+function saveL(){try{localStorage.setItem('td-local',JSON.stringify(L))}catch(e){}}
+let dbRef=null,writing=Promise.resolve(),saveT=null;
+function save(){S.upd=Date.now();try{localStorage.setItem('td-state',JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(push,700)}
+function push(){if(!dbRef)return;const body=JSON.parse(JSON.stringify(S));writing=writing.then(()=>dbRef.set(body)).catch(()=>{})}
+function applyTone(){document.documentElement.dataset.tone=L.tone;document.body.classList.toggle('nobob',!L.bob)}
+/* ---------- events: local + Google ---------- */
+function nextDate(e,from){
+  const d=pd(e.d);if(e.k!=='dogum')return d;
+  const n=new Date(from.getFullYear(),d.getMonth(),d.getDate());if(n<from)n.setFullYear(n.getFullYear()+1);return n;
+}
+function upcoming(){
+  const t0=today(),end=new Date(t0.getTime()+60*DAY),now=new Date(),seen=new Set(),out=[];
+  for(const e of S.ev){const d=nextDate(e,t0);if(d<t0||d>end)continue;
+    if(e.s&&ymd(d)===ymd(t0)){const[h,m]=e.s.split(':').map(Number);if(h*60+m+60<now.getHours()*60+now.getMinutes())continue}
+    seen.add(ymd(d)+'|'+e.t.toLocaleLowerCase('tr'));out.push({...e,date:d,src:'me'})}
+  for(const g of L.url?L.g:[]){const key=g.d+'|'+g.t.toLocaleLowerCase('tr');if(seen.has(key)){const m=out.find(x=>ymd(x.date)+'|'+x.t.toLocaleLowerCase('tr')===key);if(m)m.gid=g.id;continue}
+    seen.add(key);out.push({id:'g'+g.id,gid:g.id,t:g.t,k:g.k||'diger',d:g.d,s:g.s,date:pd(g.d),src:'g'})}
+  return out.sort((a,b)=>a.date-b.date||(a.s||'').localeCompare(b.s||''));
+}
+function eventsOn(y,m){
+  const map={};
+  const add=(d,k)=>{if(d.getFullYear()===y&&d.getMonth()===m)(map[d.getDate()]||(map[d.getDate()]=[])).push(k)};
+  for(const e of S.ev){const d=pd(e.d);if(e.k==='dogum'){const n=new Date(y,d.getMonth(),d.getDate());if(n>=pd(e.d)||y===d.getFullYear())add(n,e.k)}else add(d,e.k)}
+  for(const g of L.url?L.g:[])if(!S.ev.some(e=>e.d===g.d&&e.t===g.t))add(pd(g.d),g.k||'diger');
+  return map;
+}
+function whenText(x){
+  const t0=today(),diff=Math.round((x.date-t0)/DAY);
+  const d=diff===0?'Bugün':diff===1?'Yarın':`${x.date.getDate()} ${MS[x.date.getMonth()]} ${DS[x.date.getDay()]}`;
+  return x.s?`${d} ${x.s}`:d;
+}
+/* ---------- render ---------- */
+function render(){
+  const t0=today(),up=upcoming(),todayN=up.filter(x=>ymd(x.date)===ymd(t0)).length;
+  $('badge').textContent=todayN?String(todayN):'';
+  $('miniM').textContent=MI[t0.getMonth()];$('miniD').textContent=t0.getDate();
+  document.body.classList.toggle('open',isOpen);
+  if(!isOpen)return;
+  const pb=$('pb'),st=pb.scrollTop,ae=document.activeElement?.id,cur=document.activeElement?.selectionStart;
+  pb.innerHTML=view==='settings'?settingsHTML():mainHTML(up);
+  pb.scrollTop=st;
+  if(ae&&$(ae)){$(ae).focus();try{if(cur!=null)$(ae).setSelectionRange(cur,cur)}catch(e){}}
+}
+function mainHTML(up){
+  const t0=today(),y=month.getFullYear(),m=month.getMonth(),dots=eventsOn(y,m);
+  const first=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate();
+  let cells=G.map(g=>`<span class="wd">${g}</span>`).join('')+'<span></span>'.repeat(first);
+  for(let d=1;d<=days;d++){const k=ymd(new Date(y,m,d)),dt=new Date(y,m,d);
+    cells+=`<button class="day${dt<t0?' past':''}${k===ymd(t0)?' today':''}${k===F.d?' sel':''}" data-day="${k}" aria-label="${esc(longDate(dt))}">${d}${dots[d]?`<span class="dots">${[...new Set(dots[d])].slice(0,3).map(c=>`<i style="--c:var(--c-${c})"></i>`).join('')}</span>`:''}</button>`}
+  const sd=pd(F.d),bd=F.k==='dogum';
+  const summ=`${longDate(sd)}${bd?'':F.timeOn&&F.s?' · '+F.s:' · Tüm gün'} · ${catOf(F.k)[1]}`;
+  let h='';
+  if(S.sample)h+=`<div class="banner">Aşağıdakiler örnek etkinlikler. <button class="lnk" id="clearSample">Örnekleri sil</button></div>`;
+  h+=`<div class="idea" id="idea">${esc(ideaText)}</div>`;
+  h+=`<div class="lbl">Ne ekleyelim?</div>
+  <form id="addF"><input type="text" class="ttl" id="fT" maxlength="200" placeholder="Yaz, Enter’a bas (ör. Ayşe’nin doğum günü)" value="${esc(F.t)}" autocomplete="off">
+  <div class="chips">${CATS.map(c=>`<button type="button" class="chip${F.k===c[0]?' on':''}" data-k="${c[0]}" style="--c:var(--c-${c[0]})"><i></i>${c[1]}</button>`).join('')}</div>
+  <div class="cal"><div class="mh"><b>${MONTHS[m]} ${y}</b><button type="button" id="mToday">Bugün</button><button type="button" id="mPrev" aria-label="Önceki ay">‹</button><button type="button" id="mNext" aria-label="Sonraki ay">›</button></div><div class="grid">${cells}</div></div>
+  <div class="trow"><span>Saat</span>${bd?'<span class="hint">🎂 Doğum günleri tüm gün ve her yıl tekrarlar</span>':`<input type="time" id="fS" value="${esc(F.s)}" aria-label="Saat"><button type="button" class="tog${F.timeOn?'':' on'}" id="allDay">Tüm gün</button><span class="hint">${F.timeOn&&F.s?'1 saat sürer':''}</span>`}</div>
+  <div class="summ">${esc(summ)}</div>
+  <button class="btn wide" id="addB" ${busy?'disabled':''}>${busy?'Ekleniyor…':'Takvime ekle'}</button>
+  ${F.t.trim()?`<a class="gl" href="${esc(gLink(F))}" target="_blank" rel="noopener">Google Takvim’de aç ↗</a>`:''}</form>`;
+  h+=`<div class="lbl">Yaklaşan${L.url?'<button class="lnk" id="refresh">yenile</button>':''}</div>`;
+  h+=up.length?`<ul class="up">${up.slice(0,8).map(x=>`<li><span class="when"><i style="--c:var(--c-${x.k})"></i>${esc(whenText(x))}</span><span class="tx" title="${esc(x.t)}">${esc(x.t)}${x.k==='dogum'?'<small>🎂</small>':''}</span><button class="x${arm===x.id?' arm':''}" data-del="${esc(x.id)}" aria-label="Sil">${arm===x.id?'Sil?':'×'}</button></li>`).join('')}</ul>`:`<div class="none">Önümüzdeki 60 günde etkinlik yok. Bir şey ekle!</div>`;
+  h+=`<p class="note">${L.url?(L.err?esc(L.err):L.gAt?`Google Takvim’e bağlı ✓ · ${new Date(L.gAt).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})} güncellendi`:'Google Takvim’e bağlı'):'Henüz Google’a bağlı değil: eklediklerin burada durur, “Google Takvim’de aç” ile tek tıkla kaydedersin. <button class="lnk" id="goSet2">Bağla</button>'}</p>`;
+  h+=`<div class="ibar"><input type="text" id="ideaQ" placeholder="Claude’a sor (ör. Ayşe’ye hediye fikri)"><button class="btn" id="ideaAsk">Sor</button></div>`;
+  return h;
+}
+function settingsHTML(){
+  const can=!!desk?.childProcess;
+  return `<div class="set"><button class="sm" id="back">← Takvime dön</button>
+  <h3 style="margin-top:14px">Google’a bağla</h3>
+  <p class="st" style="margin:0">Bir kez yapılır, 5 dakika sürer. Sonra eklediklerin tarayıcı açılmadan Google Takvim’ine gider ve yaklaşanların buraya gelir. Şifre istemez; kod yalnızca senin hesabında çalışır.</p>
+  <ol><li><b>Kodu kopyala.</b> İçinde sana özel anahtar var. <div class="row"><button class="sm" id="copyCode">Kodu kopyala</button></div><details><summary class="st">Kodu göster</summary><pre class="code">${esc(code())}</pre></details></li>
+  <li><b>Google’ı aç.</b> İçindeki yazıyı sil, kodu yapıştır (Ctrl+V), kaydet (Ctrl+S). <div class="row"><a class="sm" href="https://script.google.com/create" target="_blank" rel="noopener">Google’ı aç ↗</a></div></li>
+  <li>Sağ üstte <b>Dağıt › Yeni dağıtım › çark › Web uygulaması</b>, Erişim: <b>Herkes</b> › <b>Dağıt</b>. “Doğrulanmadı” derse: <b>Gelişmiş › projeye git › İzin ver</b>.</li>
+  <li>Çıkan <b>Web uygulaması</b> bağlantısını buraya yapıştır.</li></ol>
+  <input type="url" id="gUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(L.url)}">
+  <div class="row"><button class="btn" id="gSave">Kaydet ve dene</button>${L.url?'<button class="sm" id="gOff">Bağlantıyı kaldır</button>':''}</div>
+  <p class="st" id="gSt">${busy?'Bağlantı deneniyor…':L.err?esc(L.err):L.url&&L.gAt?'<span class="ok">Bağlı ✓</span> Eklediklerin doğrudan Google Takvim’ine gider.':L.url?'Kaydedildi.':'Henüz bağlı değil.'}</p>
+  ${can?'':'<p class="st">Google’a doğrudan ekleme, takvim masaüstü uygulaması olarak kuruluyken çalışır (ilk denemede “tam erişim” izni ister; bağlantıyı Windows’un curl aracıyla açar). Tarayıcıda “Google Takvim’de aç” bağlantısını kullan.</p>'}
+  <p class="st">Bağlantın ve anahtarın yalnızca bu bilgisayarda durur. Kimseyle paylaşma.</p>
+  <hr><h3>Görünüm</h3>
+  <div class="row"><span class="st" style="width:52px">Renk</span>${TONES.map(([n,c])=>`<button class="sw${L.tone===n?' on':''}" data-tone="${n}" style="background:${c}" aria-label="${n}"></button>`).join('')}</div>
+  <div class="row"><span class="st" style="width:52px">Sallanma</span><button class="tog${L.bob?' on':''}" id="bob">${L.bob?'Açık':'Kapalı'}</button></div>
+  <div class="row">${widget?'<button class="sm" id="toWindow">Normal pencereye dön</button>':desk?.window?'<button class="sm" id="goWidget">Köşede yüzen widget yap</button>':'<span class="st">Yüzen widget masaüstü uygulamasında çalışır.</span>'}${desk?.notification?'<button class="sm" id="notifOn">Bildirimleri aç</button>':''}</div>
+  </div>`;
+}
+const code=()=>$('gcode').textContent.replace('ANAHTAR_BURAYA',L.key);
+function gLink(f){
+  const d=pd(f.d),nx=new Date(d);nx.setDate(nx.getDate()+1);const c=catOf(f.k);
+  const p=new URLSearchParams({action:'TEMPLATE',text:c[2]+' '+f.t.trim()});
+  if(f.k!=='dogum'&&f.timeOn&&/^\d\d:\d\d$/.test(f.s)){const[h,m]=f.s.split(':').map(Number);const s=new Date(d);s.setHours(h,m);const e=new Date(s.getTime()+36e5);const fx=x=>`${ymd(x).replace(/-/g,'')}T${pad(x.getHours())}${pad(x.getMinutes())}00`;p.set('dates',fx(s)+'/'+fx(e))}
+  else p.set('dates',ymd(d).replace(/-/g,'')+'/'+ymd(nx).replace(/-/g,''));
+  if(f.k==='dogum')p.set('recur','RRULE:FREQ=YEARLY');
+  return 'https://calendar.google.com/calendar/render?'+p.toString();
+}
+/* ---------- Google (Apps Script through curl in the desktop app) ---------- */
+function call(params){
+  return new Promise(async(res,rej)=>{
+    if(!desk?.childProcess||!L.url)return rej(new Error('local'));
+    try{
+      const q=new URLSearchParams({k:L.key,...params}).toString();
+      const plat=await desk.os.platform();
+      const p=desk.childProcess.spawn(plat==='win32'?'curl.exe':'curl',['-sSL','--max-time','25',L.url+(L.url.includes('?')?'&':'?')+q]);
+      let out='';p.stdout.on('data',c=>out+=c);
+      p.on('error',e=>rej(new Error('İzin verilmedi ya da curl bulunamadı.')));
+      p.on('close',c=>c===0?res(out.trim()):rej(new Error('İnternete ulaşılamadı. Bağlantını kontrol et.')));
+    }catch(e){rej(e)}
+  });
+}
+function explain(r){
+  if(r==='ANAHTAR')return'Anahtar tutmadı. 1. adımdaki kodu yeniden yapıştır, sonra Dağıt › Dağıtımları yönet › Yeni sürüm.';
+  if(/accounts\.google|ServiceLogin|<html/i.test(r))return /not found|bulunamad|404/i.test(r)?'Google “sayfa bulunamadı” diyor. Dağıt › Yeni dağıtım yapıp yeni bağlantıyı yapıştır.':'Google izin vermedi. Dağıtımda Erişim: Herkes olmalı ve bağlantı /exec ile bitmeli.';
+  if(r.startsWith('HATA'))return'Google: '+r.slice(5);
+  return'Google beklenmedik bir cevap verdi.';
+}
+async function refreshG(manual){
+  if(!L.url||!desk?.childProcess)return;
+  if(!manual){let s='prompt';try{s=await desk.permissions.state('full-access')}catch(e){}if(s!=='granted')return}
+  try{const r=await call({is:'liste'});
+    if(!r.startsWith('LISTE')){L.err=explain(r);saveL();render();return}
+    L.g=r.split('\n').slice(1).filter(Boolean).map(l=>{const[d,s,k,t,id]=l.split('|');return{d,s,k,t,id}}).filter(x=>/^\d{4}-\d\d-\d\d$/.test(x.d));
+    L.gAt=Date.now();L.err='';saveL();render();
+  }catch(e){L.err=e.message==='local'?'':e.message;saveL();render()}
+}
+async function addEvent(){
+  const t=F.t.trim();
+  if(!t){toast('Ne olduğunu yaz ve Enter’a bas, hemen eklerim ♡');$('fT')?.focus();return}
+  const ev={id:uid(),t,k:F.k,d:F.d,s:F.k!=='dogum'&&F.timeOn&&/^\d\d:\d\d$/.test(F.s)?F.s:'',at:Date.now()};
+  const link=gLink(F);
+  if(L.url&&desk?.childProcess){
+    busy=true;render();
+    try{const r=await call({is:'ekle',th:hex(t),d:ev.d,s:ev.s,kat:ev.k,u:ev.id});busy=false;
+      if(r!=='TAMAM'){L.err=explain(r);saveL();render();toast('Eklenemedi: '+L.err);return}
+      ev.g=1;
+    }catch(e){busy=false;S.ev.push(ev);save();F.t='';render();toast('Google’a ulaşılamadı, buraya kaydettim',link);return}
+  }
+  if(S.sample){S.ev=[];S.sample=false}
+  S.ev.push(ev);save();F.t='';render();
+  toast(ev.g?`“${t}” Google Takvim’ine eklendi ♡`:`“${t}” eklendi.`,ev.g?null:link);
+  if(ev.g)refreshG(true);
+  $('fT')?.focus();
+}
+async function delEvent(id){
+  const x=upcoming().find(e=>e.id===id);if(!x)return;
+  undoSnap=JSON.stringify(S);
+  S.ev=S.ev.filter(e=>e.id!==id);if(!S.ev.length)S.sample=false;save();
+  if(x.gid&&L.url&&desk?.childProcess){
+    L.g=L.g.filter(g=>g.id!==x.gid);saveL();render();toast('Siliniyor…',null,false);
+    try{const r=await call({is:'sil',ih:hex(x.gid)});if(r==='SILINDI'){toast('Silindi ♡ Google Takvim’den de kalktı.',null,false);refreshG(true)}else toast('Silinemedi: '+(/HATA|<html/.test(r)?explain(r):'Google’daki kodu güncelle (Ayarlar › Kodu kopyala, Yeni sürüm).'),null,false)}
+    catch(e){toast('Silinemedi: '+e.message,null,false)}
+  }else{render();toast('Silindi',null,true)}
+}
+/* ---------- Claude ---------- */
+let sample=null,abortC=null;
+async function idea(ask){
+  view='main';if(!isOpen)await setOpen(true);
+  if(!sample){ideaText='Fikirler, takvim Claude içinde ya da masaüstü uygulamasında açıkken çalışır.';render();return}
+  abortC?.abort();abortC=new AbortController();ideaText='Düşünüyor…';render();$('pb').scrollTop=0;
+  const list=upcoming().slice(0,20).map(x=>`- ${whenText(x)}: ${x.t} (${catOf(x.k)[1]})`).join('\n')||'(boş)';
+  const prompt=`Sen tatlı ve pratik bir ajanda arkadaşısın. Türkçe, samimi ve kısa yaz. Başlık ya da tablo kullanma; kısa paragraflar ve "-" ile başlayan maddeler. En fazla 150 kelime.\nBugün: ${new Date().toLocaleString('tr-TR',{dateStyle:'full',timeStyle:'short'})}\n\nYaklaşan etkinlikler:\n${list}\n\nİstek: ${ask}`;
+  try{const r=await sample(prompt,{signal:abortC.signal,onText:({text})=>{ideaText=text;const el=$('idea');if(el)el.textContent=text}});ideaText=r.text}
+  catch(err){if(err?.name==='AbortError')return;ideaText=err?.code==='rate_limited'?'Biraz fazla soruldu, bir dakika sonra tekrar dene.':'Şu an fikir alınamadı, biraz sonra tekrar dene.'}
+  render();
+}
+/* ---------- UI helpers ---------- */
+function toast(t,link,undo=false){$('toastT').textContent=t;const a=$('toastA');a.hidden=!link;if(link)a.href=link;$('undo').hidden=!undo;$('toast').classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('show'),link?9000:4500)}
+let passing=null;
+function clickThrough(on){if(!widget||passing===on)return;passing=on;desk.window.setIgnoreMouseEvents(on,on?{forward:true}:undefined).catch(()=>{})}
+async function setOpen(v){
+  isOpen=v;arm=null;
+  if(widget)clickThrough(!v);
+  else if(desk?.window){try{await desk.window.place({anchor:'top_right',margin:24,...(v?{width:470,height:790}:{width:150,height:160})})}catch(e){}}
+  render();if(v&&Date.now()-(L.gAt||0)>5*MIN)refreshG(false);
+}
+/* ---------- events ---------- */
+document.addEventListener('input',e=>{if(e.target.id==='fT'){const had=!!F.t.trim();F.t=e.target.value;if(had!==!!F.t.trim())render()}
+  if(e.target.id==='fS'){F.s=e.target.value;F.timeOn=!!F.s;const ad=$('allDay');if(ad)ad.classList.toggle('on',!F.timeOn);const sm=document.querySelector('.summ');if(sm)sm.textContent=`${longDate(pd(F.d))} · ${F.s||'Tüm gün'} · ${catOf(F.k)[1]}`}});
+document.addEventListener('change',e=>{if(e.target.id==='fS')render()});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='addF'&&!busy)addEvent()});
+document.addEventListener('click',async e=>{
+  const el=e.target.closest('button');if(!el)return;const d=el.dataset;
+  if(d.del===undefined&&arm){arm=null}
+  if(el.id==='mini'){if(desk?.window&&!widget&&localStorage.getItem('td-mode')!=='window'){if(await goWidget())return}setOpen(true);return}
+  if(d.k){F.k=d.k;render();return}
+  if(d.day){F.d=d.day;const n=pd(d.day);if(n.getMonth()!==month.getMonth())month=new Date(n.getFullYear(),n.getMonth(),1);render();return}
+  if(d.del!==undefined){if(arm===d.del){arm=null;delEvent(d.del)}else{arm=d.del;render()}return}
+  if(d.tone){L.tone=d.tone;saveL();applyTone();render();return}
+  switch(el.id){
+    case 'close':setOpen(false);break;
+    case 'goSet':case 'goSet2':view='settings';render();$('pb').scrollTop=0;break;
+    case 'back':view='main';render();$('pb').scrollTop=0;break;
+    case 'mPrev':month=new Date(month.getFullYear(),month.getMonth()-1,1);render();break;
+    case 'mNext':month=new Date(month.getFullYear(),month.getMonth()+1,1);render();break;
+    case 'mToday':month=today();month.setDate(1);F.d=ymd(today());render();break;
+    case 'allDay':F.timeOn=!F.timeOn;if(F.timeOn&&!F.s)F.s='14:30';render();if(F.timeOn)$('fS')?.focus();break;
+    case 'addB':break;
+    case 'refresh':refreshG(true);break;
+    case 'clearSample':undoSnap=JSON.stringify(S);S={upd:0,ev:[],sample:false};save();render();toast('Örnekler silindi',null,true);break;
+    case 'undo':if(undoSnap){S=JSON.parse(undoSnap);undoSnap=null;save();render();$('toast').classList.remove('show')}break;
+    case 'goIdea':idea('Yaklaşan etkinliklerime bakarak bu hafta için kısa bir hazırlık listesi çıkar: yaklaşan doğum günleri için 2 hediye ya da kutlama fikri, randevu ve sınavlar için hatırlatmalar, buluşmalar için küçük öneriler.');break;
+    case 'ideaAsk':{const v=$('ideaQ').value.trim();if(v)idea(v);break}
+    case 'copyCode':try{await navigator.clipboard.writeText(code());toast('Kod kopyalandı ♡ Şimdi Google’ı aç.')}catch(x){toast('Kopyalanamadı; “Kodu göster”den seçip kopyala.')}break;
+    case 'gSave':{const u=$('gUrl').value.trim();if(!/^https:\/\/script\.google\.com\/[^\s"'<>]+\/exec$/.test(u)){$('gSt').textContent='Bu bağlantı olmadı. script.google.com ile başlayıp /exec ile biten bağlantıyı yapıştır.';return}
+      L.url=u;L.err='';L.gAt=0;saveL();if(!desk?.childProcess){render();return}busy=true;render();await refreshG(true);busy=false;render();if(L.gAt)toast('Bağlantı tamam ♡');break}
+    case 'gOff':L.url='';L.g=[];L.gAt=0;L.err='';saveL();render();toast('Bağlantı kaldırıldı');break;
+    case 'bob':L.bob=!L.bob;saveL();applyTone();render();break;
+    case 'notifOn':enableNotif();break;
+    case 'goWidget':goWidget();break;
+    case 'toWindow':try{localStorage.setItem('td-mode','window')}catch(x){}desk.window.setOptions({width:BIG.width,height:BIG.height}).catch(()=>{});break;
+  }
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ideaQ'){const v=e.target.value.trim();if(v)idea(v)}if(e.key==='Escape'&&isOpen)setOpen(false)});
+/* ---------- desktop: widget, notifications ---------- */
+let desk=null;
+async function goWidget(){
+  try{localStorage.removeItem('td-mode')}catch(e){}
+  try{const r=await desk.permissions.request(['overlay']);if(r.overlay!=='granted'){if(r.overlay==='denied')desk.permissions.manage().catch(()=>{});return false}
+    const a=await desk.window.setOptions(OPTS);if(a.applied==='next_open'){toast('Takvimi kapatıp yeniden aç');return true}return true}catch(e){return false}
+}
+async function enableNotif(){try{const r=await desk.permissions.request(['notifications']);if(r.notifications==='denied')await desk.permissions.manage();if(r.notifications==='granted')toast('Bildirimler açık ♡')}catch(e){}checkNotif()}
+async function checkNotif(){
+  if(!desk?.notification)return;let ok='prompt';try{ok=await desk.permissions.state('notifications')}catch(e){}if(ok!=='granted')return;
+  const now=new Date(),t0=ymd(today());let changed=false;
+  for(const x of upcoming()){if(ymd(x.date)!==t0)continue;
+    const key=t0+'|'+x.id;let msg=null;
+    if(x.s){const[h,m]=x.s.split(':').map(Number);const left=(h*60+m)-(now.getHours()*60+now.getMinutes());if(left<=60&&left>-5&&!L.n[key])msg=`${x.s}: ${x.t} (${left>0?left+' dk kaldı':'şimdi'})`}
+    else if(now.getHours()>=8&&!L.n[key])msg=x.k==='dogum'?`Bugün ${x.t} doğum günü 🎂`:`Bugün: ${x.t}`;
+    if(!msg)continue;L.n[key]=1;changed=true;try{await desk.notification.show({body:msg.slice(0,300)})}catch(e){break}}
+  if(changed){for(const k of Object.keys(L.n))if(!k.startsWith(t0))delete L.n[k];saveL()}
+}
+setInterval(()=>{const a=document.activeElement?.tagName;if(a!=='INPUT')render();checkNotif()},60000);
+setInterval(()=>refreshG(false),15*MIN);
+/* ---------- boot ---------- */
+applyTone();render();
+(async()=>{
+  const w=window.claude;if(!w?.use){setOpen(true);return}
+  w.use('sample').then(s=>{sample=s});
+  w.use('desktop').then(async d=>{
+    desk=d;
+    if(!d?.window){setOpen(true);const st=await d?.install?.state().catch(()=>'unavailable');const b=$('install');
+      if(st==='available'||(st==='installed'&&d.install.open)){b.hidden=false;b.textContent=st==='installed'?'Masaüstü uygulamasını aç':'Masaüstüne kur';b.onclick=()=>d.install[st==='installed'?'open':'request']().catch(()=>{})}
+      return}
+    let pm={};try{pm=await d.permissions.state()}catch(e){}
+    let mode='';try{mode=localStorage.getItem('td-mode')||''}catch(e){}
+    if(pm.overlay==='granted'&&mode!=='window'){
+      try{const g=await d.window.getOptions();const a=g.applied||{};
+        if(a.frame!==false||!a.transparent||!!a.alwaysOnTop||a.resizable!==false||a.roundedCorners!==false||a.width!==OPTS.width||a.height!==OPTS.height){const r=await d.window.setOptions(OPTS);if(r.reloading)return}
+        widget=true;document.body.classList.add('widget');document.documentElement.classList.add('widget');
+        await d.window.place({anchor:'top_right',margin:14,...BIG}).catch(()=>{});
+        const m=$('mini');m.addEventListener('mouseenter',()=>clickThrough(false));m.addEventListener('mouseleave',()=>{if(!isOpen)clickThrough(true)});
+        clickThrough(true);
+        window.addEventListener('blur',()=>{setTimeout(()=>{if(isOpen&&!document.hasFocus())setOpen(false)},250)});
+      }catch(e){}
+    }else{document.body.classList.add('app');d.window.place({anchor:'top_right',margin:24,width:150,height:160}).catch(()=>{});isOpen=false}
+    render();checkNotif();refreshG(false);
+  });
+  try{
+    const[db,user]=await Promise.all([w.use('db'),w.use('user')]);if(!db||!user)return;
+    const id=await user.id();if(!id)return;
+    dbRef=db.collection('data/users/'+id).doc('takvim');
+    let first=true;
+    dbRef.onSnapshot(s=>{
+      if(s.metadata.fromCache&&first)return;
+      if(s.exists){const v=s.data();
+        if(v&&Array.isArray(v.ev)&&!s.metadata.hasPendingWrites&&(v.upd||0)>(S.upd||0)){S=JSON.parse(JSON.stringify(v));try{localStorage.setItem('td-state',JSON.stringify(S))}catch(e){}render()}
+        else if(first&&(S.upd||0)>(v?.upd||0))push();
+      }else if(first&&!S.sample)push();
+      first=false;
+    },()=>{});
+  }catch(e){}
+})();
+}
+</script>
+</body>
+</html>
