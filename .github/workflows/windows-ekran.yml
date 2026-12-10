@@ -1,6 +1,8 @@
 name: Windows ekran goruntusu
 on:
   workflow_dispatch:
+  push:
+    paths: ['rainmeter/**', '.github/workflows/windows-ekran.yml']
 jobs:
   rainmeter:
     # Rainmeter'i kurar, widget'i acar ve Ayarlar ekraninin goruntusunu alir (gercek hesap yok)
