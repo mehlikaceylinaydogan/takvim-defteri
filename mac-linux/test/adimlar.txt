@@ -1,0 +1,13 @@
+bekle 10
+foto 1-kapali
+tikla 48 52
+bekle 4
+foto 2-acik
+tikla 220 268
+yaz GitHub Mac testi
+enter
+bekle 3
+foto 3-eklendi
+tikla 125 123
+bekle 3
+foto 4-ayarlar

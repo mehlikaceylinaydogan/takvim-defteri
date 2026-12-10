@@ -1,5 +1,5 @@
 #!/bin/bash
-# Takvim Defteri - Linux kurulumu. Terminal'de:  bash linux/kur.sh
+# Takvim Defteri - Linux kurulumu. Terminal'de:  bash mac-linux/linux/kur.sh
 set -e
 cd "$(dirname "$0")"
 HEDEF="$HOME/.local/share/takvim-defteri"
@@ -41,4 +41,4 @@ StartupWMClass=takvim-defteri
 DESK
 cp "$UYGULAMALAR/takvim-defteri.desktop" "$OTO/"
 nohup /usr/bin/python3 "$HEDEF/takvim-defteri.py" >/dev/null 2>&1 &
-echo "Tamam! Takvim sag ustte. Bilgisayar acilinca kendiliginden gelir."
+echo "Tamam! Takvim Defteri masaustunde. Bilgisayar acilinca kendiliginden gelir."

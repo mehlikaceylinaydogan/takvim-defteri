@@ -1,5 +1,5 @@
 #!/bin/bash
-# Takvim Defteri - Mac kurulumu. Terminal'de:  bash mac/kur.sh
+# Takvim Defteri - Mac kurulumu. Terminal'de:  bash mac-linux/mac/kur.sh
 # Uygulamayi bu Mac'te derler, ~/Applications'a koyar ve acar.
 set -e
 cd "$(dirname "$0")"
@@ -15,7 +15,7 @@ fi
 
 echo "Derleniyor..."
 GECICI="$(mktemp -d)"
-swiftc -O -swift-version 5 TakvimDefteri.swift -framework Cocoa -framework WebKit -o "$GECICI/TakvimDefteri"
+swiftc -O -swift-version 5 Widget.swift -framework Cocoa -framework WebKit -o "$GECICI/TakvimDefteri"
 
 pkill -x TakvimDefteri 2>/dev/null || true
 rm -rf "$UYG"
@@ -55,4 +55,4 @@ cat > "$AJAN" <<PLIST
 PLIST
 
 open "$UYG"
-echo "Tamam! Takvim sag ustte. Menu cubugundaki 📅 simgesinden acip kapatabilirsin."
+echo "Tamam! Takvim Defteri sag ustte. Menu cubugundaki 📅 simgesinden acip kapatabilirsin."

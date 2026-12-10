@@ -9,22 +9,20 @@
 @font-face{font-family:'Nunito';src:url(fonts/Nunito-ExtraBold.ttf) format('truetype');font-weight:800;font-style:normal}
 @font-face{font-family:'Nunito';src:url(fonts/Nunito-Black.ttf) format('truetype');font-weight:900;font-style:normal}
 @font-face{font-family:'Cormorant Garamond';src:url(fonts/CormorantGaramond-BoldItalic.ttf) format('truetype');font-weight:400 700;font-style:italic}
-/* Masaustu: arka plan seffaf, pencere ya simge ya panel boyutunda */
-html.host,html.host body{background:transparent!important}
+/* Olcek: widget tasarim boyutunda (--ww x --hh) cizilir, yerel kabuk --z ile ekrana gore kucultur.
+   (Yakinlastirma yerine transform: WebKit'in en kucuk yazi siniri devreye girmez, oranlar bozulmaz) */
+html.host{--z:1;--ww:440px;--hh:760px;overflow:hidden;height:100%;background:transparent!important}
+html.host body{position:absolute;top:0;right:0;left:auto;margin:0;width:var(--ww);height:var(--hh);transform:scale(var(--z));transform-origin:top right;overflow:visible;background:transparent!important}
+/* Claude surumunden gelen Takvim / Ders Defteri: Windows'taki gibi simge sag ustte, panel hemen altinda, kompakt */
 html.host .desk,html.host .ibar,html.host .idea,html.host #goIdea,html.host #goWidget,html.host #notifOn,html.host #toWindow,html.host #install{display:none!important}
-html.host body.app .mini{cursor:pointer}
-html.host .ph{cursor:grab;user-select:none;-webkit-user-select:none}
-html.host .ph button{cursor:pointer}
-html.host .panel{box-shadow:0 8px 22px rgba(120,20,70,.22)}
-/* Windows'taki gibi: simge sag ustte hep gorunur, panel hemen altinda acilir, kompakt yerlesim */
-html.host body.app .mini{left:auto;top:16px;right:16px;margin:0}
+html.host body.app .mini{left:auto;top:16px;right:16px;margin:0;cursor:pointer}
 html.host .open .mini{display:block}
-html.host .panel{top:96px;right:8px;left:8px;bottom:8px;width:auto;height:auto;border-radius:20px}
+html.host .panel{top:96px;right:8px;left:8px;bottom:8px;width:auto;height:auto;border-radius:20px;box-shadow:0 8px 22px rgba(120,20,70,.22)}
 html.host .open .panel{animation:none}
-html.host .ph{padding:9px 10px 13px 14px}
+html.host .ph{cursor:grab;user-select:none;-webkit-user-select:none;padding:9px 10px 13px 14px}
+html.host .ph button{cursor:pointer;height:30px;font-size:13px;padding:0 11px}
 html.host .ph b{font-size:25px}
-html.host .ph button{height:30px;font-size:13px;padding:0 11px}
-html.host .pb{padding:14px 14px 14px}
+html.host .pb{padding:14px}
 html.host .lbl{font-size:19px;margin:6px 2px 5px}
 html.host input[type=text],html.host input[type=url],html.host input[type=time]{min-height:36px;padding:5px 14px;font-size:14px}
 html.host .chips{gap:4px;margin:8px 0 9px;flex-wrap:nowrap}
@@ -46,40 +44,81 @@ html.host .up .when{font-size:12.5px}
 html.host .up .x{height:26px;min-width:28px}
 html.host .banner{padding:6px 10px;font-size:13px;margin-bottom:8px}
 html.host .note{font-size:12px;margin:8px 0 0}
-/* Olcek: takvim 440x760'lik tasarimda cizilir, yerel uygulama --z ile ekrana gore kucultur.
-   (Yakinlastirma yerine transform: WebKit'in en kucuk yazi boyutu siniri devreye girmez, oranlar bozulmaz) */
-html.host{--z:1;--hh:760px;overflow:hidden;height:100%}
-html.host body{position:absolute;top:0;right:0;left:auto;width:440px;height:var(--hh);transform:scale(var(--z));transform-origin:top right;overflow:visible}
+
 </style>
 <script>
-/* Takvim Defteri masaustu koprusu (Mac ve Linux).
-   Takvimin HTML'i Claude masaustu uygulamasinin "desktop" arayuzunu bekliyor.
-   Bu dosya ayni arayuzu, kucuk yerel uygulamaya (Swift / Python) baglanarak saglar.
-   Boylece takvimin kendisi Windows'takiyle ve Claude'daki surumle ayni kalir. */
+window.__uyg={"ad": "Takvim Defteri", "simge": "📅", "acik": [440, 760], "kapali": [96, 100], "eskiArayuz": true, "modAnahtari": "td-mode", "kapatYazisi": "Takvimi kapat"};
+/* Masaustu koprusu (Mac ve Linux). Widget'in HTML'i ile yerel kabuk (Swift / Python) arasinda.
+   window.masaustu: yer, http, ac, kopyala, bildir, kapat, platform.
+   eskiArayuz:true ise Claude masaustu uygulamasinin "desktop" arayuzunu da taklit eder
+   (Takvim ve Ders Defteri'nin Claude surumu hic degismeden calissin diye). */
 (() => {
-  const plat = window.__takvimPlatform || 'linux';
+  const U = window.__uyg || {};
+  const plat = window.__platform || 'linux';
   document.documentElement.classList.add('host', 'host-' + plat);
-  // Yerel tarafa mesaj: { id, cmd, arg }. Cevap window.__takvimCevap(id, ok, deger) ile gelir.
-  const post = m => window.webkit.messageHandlers.takvim.postMessage(JSON.stringify(m));
+  const post = m => window.webkit.messageHandlers.widget.postMessage(JSON.stringify(m));
   let n = 0; const bekleyen = new Map();
-  window.__takvimCevap = (id, ok, val) => {
+  window.__cevap = (id, ok, val) => {
     const w = bekleyen.get(id); if (!w) return; bekleyen.delete(id);
     ok ? w.res(val) : w.rej(new Error(String(val)));
   };
   const ask = (cmd, arg) => new Promise((res, rej) => { const id = ++n; bekleyen.set(id, { res, rej }); post({ id, cmd, arg }); });
+
+  const M = window.masaustu = {
+    platform: plat,
+    yer: (width, height, acik = true) => ask('place', { width, height, acik }),
+    http: url => ask('http', url),
+    ac: url => ask('open', url),
+    kopyala: t => ask('copy', String(t)),
+    bildir: t => ask('notify', String(t)),
+    kapat: () => ask('quit'),
+    surukle: (phase, dx, dy) => post({ cmd: 'drag', arg: { phase, dx, dy } })
+  };
+
+  // Panoya kopyalama
+  try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: t => M.kopyala(t), readText: async () => '' } }); } catch (e) {}
+
+  // Baglantilar varsayilan tarayicida acilsin
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (!a || !/^https?:/i.test(a.href)) return;
+    e.preventDefault(); M.ac(a.href);
+  }, true);
+
+  // Surukleme: [data-surukle] ogeleri (ve eski arayuzde simge ile panel basligi) tutulup tasinir
+  const tutamak = t => t.closest('[data-surukle]') || (U.eskiArayuz && (t.closest('#mini') || (t.closest('.ph') && !t.closest('button,input,a'))));
+  let dr = null, moved = false;
+  document.addEventListener('mousedown', e => {
+    moved = false;
+    if (e.button !== 0 || !e.target.closest) return;
+    const h = tutamak(e.target); if (!h) return;
+    if (e.target.closest('button,input,textarea,a,select') && !e.target.closest('#mini')) return;
+    dr = { x: e.screenX, y: e.screenY };
+    if (h.tagName !== 'BUTTON') e.preventDefault();
+  }, true);
+  document.addEventListener('mousemove', e => {
+    if (!dr) return;
+    const dx = e.screenX - dr.x, dy = e.screenY - dr.y;
+    if (!moved && Math.hypot(dx, dy) < 4) return;
+    if (!moved) { moved = true; M.surukle('start'); if (plat === 'linux') { dr = null; return; } }
+    M.surukle('move', dx, dy);
+  }, true);
+  document.addEventListener('mouseup', () => { if (dr && moved) M.surukle('end'); dr = null; }, true);
+  document.addEventListener('click', e => {
+    if (moved) { e.preventDefault(); e.stopImmediatePropagation(); moved = false; }
+  }, true);
+
+  if (!U.eskiArayuz) return;
+
+  /* ---------- Claude "desktop" arayuzu taklidi (Takvim / Ders Defteri) ---------- */
   const emitter = () => { const h = {}; return { on(e, f) { (h[e] || (h[e] = [])).push(f); return this; }, emit(e, ...a) { (h[e] || []).forEach(f => f(...a)); } }; };
-
-  // Takvim her zaman "kucuk simge <-> acik panel" modunda calisir; pencereyi yerel taraf boyutlandirir.
-  try { localStorage.setItem('td-mode', 'window'); } catch (e) {}
-
+  try { localStorage.setItem(U.modAnahtari || 'td-mode', 'window'); } catch (e) {}
   const desk = {
     os: { platform: async () => plat },
-    // Takvim Google'a curl ile gider; burada istegi yerel uygulama yapar (yalnizca script.google.com).
     childProcess: {
       spawn(cmd, args) {
         const p = emitter(); p.stdout = emitter();
-        const url = args[args.length - 1];
-        ask('http', url).then(t => { p.stdout.emit('data', t); p.emit('close', 0); }, () => p.emit('close', 1));
+        M.http(args[args.length - 1]).then(t => { p.stdout.emit('data', t); p.emit('close', 0); }, () => p.emit('close', 1));
         return p;
       }
     },
@@ -89,45 +128,22 @@ html.host body{position:absolute;top:0;right:0;left:auto;width:440px;height:var(
       manage: async () => {}
     },
     window: {
-      place: o => ask('place', { width: o.width, height: o.height }),
+      // Claude surumu buyuk/kucuk pencere ister; burada tasarim boyutlarina cevrilir
+      place: o => { const acik = o.width > 200, t = acik ? U.acik : U.kapali; return M.yer(t[0], t[1], acik); },
       setOptions: async () => ({ applied: 'now' }),
       getOptions: async () => ({ applied: {} }),
       setIgnoreMouseEvents: async () => {}
     },
-    notification: { show: o => ask('notify', String(o.body || '')) }
+    notification: { show: o => M.bildir(o.body || '') }
   };
   window.claude = { use: async name => name === 'desktop' ? desk : null };
+  window.__acKapa = () => (document.body.classList.contains('open') ? document.getElementById('close') : document.getElementById('mini')).click();
 
-  // Panoya kopyalama
-  try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: t => ask('copy', String(t)) } }); } catch (e) {}
-
-  // Baglantilar varsayilan tarayicida acilsin
+  // Panel acikken simgeye tiklamak paneli kapatsin (Windows'taki gibi)
   document.addEventListener('click', e => {
-    const a = e.target.closest && e.target.closest('a[href]');
-    if (!a || !/^https?:/i.test(a.href)) return;
-    e.preventDefault(); ask('open', a.href);
-  }, true);
-
-  // Surukleme: simgeyi ya da acik panelin basligini tutup tasi
-  let dr = null, moved = false;
-  document.addEventListener('mousedown', e => {
-    moved = false;
-    if (e.button !== 0) return;
-    const t = e.target, mini = t.closest('#mini'), head = t.closest('.ph') && !t.closest('button,input,a');
-    if (!mini && !head) return;
-    dr = { x: e.screenX, y: e.screenY };
-    if (head) e.preventDefault();
-  }, true);
-  document.addEventListener('mousemove', e => {
-    if (!dr) return;
-    const dx = e.screenX - dr.x, dy = e.screenY - dr.y;
-    if (!moved && Math.hypot(dx, dy) < 4) return;
-    if (!moved) { moved = true; post({ cmd: 'drag', arg: { phase: 'start' } }); if (plat === 'linux') { dr = null; return; } }
-    post({ cmd: 'drag', arg: { phase: 'move', dx, dy } });
-  }, true);
-  document.addEventListener('mouseup', () => { if (dr && moved) post({ cmd: 'drag', arg: { phase: 'end' } }); dr = null; }, true);
-  document.addEventListener('click', e => {
-    if (moved && e.target.closest && e.target.closest('#mini')) { e.preventDefault(); e.stopImmediatePropagation(); moved = false; }
+    if (e.target.closest && e.target.closest('#mini') && document.body.classList.contains('open')) {
+      e.preventDefault(); e.stopImmediatePropagation(); document.getElementById('close').click();
+    }
   }, true);
 
   // Ayarlar'a "Kapat" dugmesi, Mac'te Ctrl yerine Cmd
@@ -139,20 +155,12 @@ html.host body{position:absolute;top:0;right:0;left:auto;width:440px;height:var(
     }
     if (document.getElementById('back') && !document.getElementById('hostQuit')) {
       const set = pb.querySelector('.set');
-      if (set) set.insertAdjacentHTML('beforeend', '<hr><div class="row"><button class="sm" id="hostQuit">Takvimi kapat</button><span class="st">' +
-        (plat === 'darwin' ? 'Menü çubuğundaki 📅 simgesinden de açıp kapatabilirsin.' : 'Uygulamalar menüsünden “Takvim Defteri” ile yeniden açarsın.') + '</span></div>');
+      if (set) set.insertAdjacentHTML('beforeend', '<hr><div class="row"><button class="sm" id="hostQuit">' + (U.kapatYazisi || 'Kapat') + '</button><span class="st">' +
+        (plat === 'darwin' ? 'Menü çubuğundaki ' + (U.simge || '') + ' simgesinden de açıp kapatabilirsin.' : 'Uygulamalar menüsünden “' + U.ad + '” ile yeniden açarsın.') + '</span></div>');
     }
   };
-  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#hostQuit')) ask('quit'); });
-  // Panel acikken simgeye tiklamak paneli kapatsin (Windows'taki gibi)
-  document.addEventListener('click', e => {
-    if (e.target.closest && e.target.closest('#mini') && document.body.classList.contains('open')) {
-      e.preventDefault(); e.stopImmediatePropagation(); document.getElementById('close').click();
-    }
-  }, true);
-  document.addEventListener('DOMContentLoaded', () => {
-    new MutationObserver(duzenle).observe(document.body, { childList: true, subtree: true });
-  });
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#hostQuit')) M.kapat(); });
+  document.addEventListener('DOMContentLoaded', () => new MutationObserver(duzenle).observe(document.body, { childList: true, subtree: true }));
 })();
 </script>
 <style>

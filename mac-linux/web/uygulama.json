@@ -1,0 +1,19 @@
+{
+  "ad": "Takvim Defteri",
+  "kimlik": "io.github.mehlikaceylinaydogan.takvimdefteri",
+  "linuxAd": "takvim-defteri",
+  "simge": "📅",
+  "linuxSimge": "x-office-calendar",
+  "httpOnek": [
+    "https://script.google.com/"
+  ],
+  "acik": [
+    440,
+    760
+  ],
+  "kapali": [
+    96,
+    100
+  ],
+  "acikkenUstte": true
+}

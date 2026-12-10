@@ -1,0 +1,46 @@
+{
+  "ad": "Takvim Defteri",
+  "kimlik": "io.github.mehlikaceylinaydogan.takvimdefteri",
+  "uygAd": "TakvimDefteri",
+  "linuxAd": "takvim-defteri",
+  "simge": "📅",
+  "linuxSimge": "x-office-calendar",
+  "aciklama": "Google Takvim'e bagli masaustu takvimi",
+  "httpOnek": [
+    "https://script.google.com/"
+  ],
+  "acik": [
+    440,
+    760
+  ],
+  "kapali": [
+    96,
+    100
+  ],
+  "acikkenUstte": true,
+  "eskiArayuz": true,
+  "modAnahtari": "td-mode",
+  "kapatYazisi": "Takvimi kapat",
+  "kaynakHtml": "takvim.html",
+  "ozellikler": [
+    "Sağ üstte minik takvim simgesi, üstünde bugünün tarihi. Bugün etkinliğin varsa köşesinde sayı çıkar.",
+    "Simgeye tıkla: defter paneli açılır. Yaz, kategori ve günü seç, **Takvime ekle**.",
+    "Google'a bağlama, 5 kategori, doğum günü tekrarı, yaklaşan etkinlikler, silme, 5 pastel renk: hepsi Windows sürümündeki gibi.",
+    "Simgeyi ya da açık panelin başlığını tutup sürükleyerek taşırsın; yeri hatırlanır."
+  ],
+  "test": [
+    "bekle 10",
+    "foto 1-kapali",
+    "tikla 48 52",
+    "bekle 4",
+    "foto 2-acik",
+    "tikla 220 268",
+    "yaz GitHub Mac testi",
+    "enter",
+    "bekle 3",
+    "foto 3-eklendi",
+    "tikla 125 123",
+    "bekle 3",
+    "foto 4-ayarlar"
+  ]
+}

@@ -1,10 +1,9 @@
-// Takvim Defteri, macOS masaustu widget'i.
-// Ek uygulama gerektirmez: cercevesiz, seffaf, masaustunde duran kucuk bir pencere.
-// Simgeye tiklayinca takvim paneli acilir. Takvimin kendisi Resources/web/index.html
-// (Windows ve Claude surumuyle ayni tasarim); bu dosya pencereyi ve yerel isleri yapar.
+// Masaustu widget kabugu (macOS). Takvim Defteri, Ders Defteri, Aliskanlik Defteri ve Yapiskan Not ortak kullanir.
+// Ek uygulama gerektirmez: cercevesiz, seffaf, masaustunde duran kucuk bir pencere. Widget'in kendisi
+// Resources/web/index.html; ayarlari Resources/web/uygulama.json (ad, kimlik, boyutlar, izinli adresler).
 //
 // Derleme (kur.sh bunu yapar):
-//   swiftc -O -swift-version 5 TakvimDefteri.swift -framework Cocoa -framework WebKit -o TakvimDefteri
+//   swiftc -O -swift-version 5 Widget.swift -framework Cocoa -framework WebKit -o <Ad>
 
 import Cocoa
 import WebKit
@@ -14,15 +13,38 @@ final class WidgetWindow: NSWindow {
     override var canBecomeMain: Bool { true }
 }
 
-// Uygulama arka plandayken de ilk tiklama dogrudan takvime gitsin
+// Uygulama arka plandayken de ilk tiklama dogrudan widgeta gitsin
 final class WidgetWebView: WKWebView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
-    let kucuk = NSSize(width: 60, height: 60)
-    let google = "https://script.google.com/"
-    let etiket = "io.github.mehlikaceylinaydogan.takvimdefteri"
+struct Ayar {
+    var ad = "Widget", kimlik = "io.github.widget", simge = "📌"
+    var httpOnek: [String] = []
+    var acik = NSSize(width: 440, height: 760), kapali = NSSize(width: 96, height: 100)
+    var acikkenUstte = true
+
+    static func oku(_ url: URL) -> Ayar {
+        var a = Ayar()
+        guard let d = try? Data(contentsOf: url), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { return a }
+        a.ad = o["ad"] as? String ?? a.ad
+        a.kimlik = o["kimlik"] as? String ?? a.kimlik
+        a.simge = o["simge"] as? String ?? a.simge
+        a.httpOnek = o["httpOnek"] as? [String] ?? []
+        a.acikkenUstte = o["acikkenUstte"] as? Bool ?? true
+        func boy(_ k: String, _ v: NSSize) -> NSSize {
+            guard let x = o[k] as? [NSNumber], x.count == 2 else { return v }
+            return NSSize(width: CGFloat(x[0].doubleValue), height: CGFloat(x[1].doubleValue))
+        }
+        a.acik = boy("acik", a.acik); a.kapali = boy("kapali", a.kapali)
+        return a
+    }
+}
+
+final class Widget: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+    let webDir = Bundle.main.resourceURL!.appendingPathComponent("web", isDirectory: true)
+    lazy var ayr = Ayar.oku(webDir.appendingPathComponent("uygulama.json"))
+    var etiket: String { ayr.kimlik }
     let ayar = UserDefaults.standard
 
     var window: WidgetWindow!
@@ -38,10 +60,12 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     func applicationDidFinishLaunching(_ notification: Notification) {
         menuKur()
         konumOku()
+        let z0 = olcek()
+        boyut = NSSize(width: (ayr.kapali.width * z0).rounded(), height: (ayr.kapali.height * z0).rounded())
 
         let ucc = WKUserContentController()
-        ucc.add(self, name: "takvim")
-        ucc.addUserScript(WKUserScript(source: "window.__takvimPlatform='darwin';" + olcekJS(olcek(), 100 * olcek()),
+        ucc.add(self, name: "widget")
+        ucc.addUserScript(WKUserScript(source: "window.__platform='darwin';" + olcekJS(olcek(), ayr.kapali),
                                        injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let cfg = WKWebViewConfiguration()
         cfg.userContentController = ucc
@@ -61,8 +85,7 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         web.uiDelegate = self
         window.contentView = web
 
-        let dir = Bundle.main.resourceURL!.appendingPathComponent("web", isDirectory: true)
-        web.loadFileURL(dir.appendingPathComponent("index.html"), allowingReadAccessTo: dir)
+        web.loadFileURL(webDir.appendingPathComponent("index.html"), allowingReadAccessTo: webDir)
         window.orderFrontRegardless()
 
         NotificationCenter.default.addObserver(self, selector: #selector(ekranDegisti),
@@ -92,20 +115,20 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         ayar.set(Double(sag), forKey: "sag"); ayar.set(Double(ust), forKey: "ust")
     }
 
-    // Mehlika'nin Windows masaustunde (1920x1080) takvim 400x711 px: genisligin %20.8'i, yuksekligin %65.8'i.
-    // Ayni orani korumak icin tasarim (440x760) bu ekrana gore olceklenir.
+    // Olcek: Mehlika'nin Windows masaustunde (1920x1080) widget'lar ekranin belli bir oranini kapliyor
+    // (ornegin Takvim 400x711 px). Tasarim boyutlari (uygulama.json) bu ekranla ayni orana gelecek sekilde olceklenir.
     func olcek() -> CGFloat {
         let f = (window?.screen ?? NSScreen.main ?? NSScreen.screens[0]).frame
-        return max(0.45, min(1.3, min(f.width * 0.208 / 440, f.height * 0.658 / 760)))
+        return max(0.45, min(1.3, min(f.width / 2115, f.height / 1155)))
     }
 
-    // Takvim 440x760'lik tasarimda cizilir, CSS ile bu olcege kucultulur (yazilar orantili kalir).
-    func olcekJS(_ z: CGFloat, _ h: CGFloat) -> String {
-        "try{document.documentElement.style.setProperty('--z','\(Double(z))');document.documentElement.style.setProperty('--hh','\(Double(h / z))px')}catch(e){}"
+    // Widget tasarim boyutunda cizilir, CSS transform ile bu olcege kucultulur (yazilar orantili kalir).
+    func olcekJS(_ z: CGFloat, _ tasarim: NSSize) -> String {
+        "try{var s=document.documentElement.style;s.setProperty('--z','\(Double(z))');s.setProperty('--ww','\(Double(tasarim.width))px');s.setProperty('--hh','\(Double(tasarim.height))px')}catch(e){}"
     }
 
-    func olcegiGonder(_ z: CGFloat, _ h: CGFloat) {
-        web.evaluateJavaScript(olcekJS(z, h), completionHandler: nil)
+    func olcegiGonder(_ z: CGFloat, _ tasarim: NSSize) {
+        web.evaluateJavaScript(olcekJS(z, tasarim), completionHandler: nil)
     }
 
     func cerceve() -> NSRect {
@@ -116,7 +139,7 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
 
     // Kapaliyken masaustunde, pencerelerin arkasinda durur; acilinca one gelir.
     func seviye() {
-        if acik {
+        if acik && ayr.acikkenUstte {
             window.level = .floating
         } else {
             window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
@@ -128,7 +151,7 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         let ana = NSMenu()
         let uygItem = NSMenuItem(); ana.addItem(uygItem)
         let uyg = NSMenu(); uygItem.submenu = uyg
-        uyg.addItem(withTitle: "Takvim Defteri'ni kapat", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        uyg.addItem(withTitle: "\(ayr.ad) kapat", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let duzItem = NSMenuItem(); ana.addItem(duzItem)
         let duz = NSMenu(title: "Düzen"); duzItem.submenu = duz
         duz.addItem(withTitle: "Geri al", action: Selector(("undo:")), keyEquivalent: "z")
@@ -139,9 +162,9 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         NSApp.mainMenu = ana
 
         durum = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        durum.button?.title = "📅"
+        durum.button?.title = ayr.simge
         let m = NSMenu()
-        m.addItem(withTitle: "Takvimi aç / kapat", action: #selector(acKapa), keyEquivalent: "").target = self
+        m.addItem(withTitle: "Aç / küçült", action: #selector(acKapa), keyEquivalent: "").target = self
         m.addItem(withTitle: "Sağ üst köşeye al", action: #selector(koseyeAl), keyEquivalent: "").target = self
         girisItem = m.addItem(withTitle: "Bilgisayar açılınca başlasın", action: #selector(girisDegistir), keyEquivalent: "")
         girisItem.target = self
@@ -152,7 +175,7 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     }
 
     @objc func acKapa() {
-        web.evaluateJavaScript("(document.body.classList.contains('open')?document.getElementById('close'):document.getElementById('mini')).click()", completionHandler: nil)
+        web.evaluateJavaScript("window.__acKapa&&window.__acKapa()", completionHandler: nil)
     }
 
     @objc func koseyeAl() {
@@ -195,7 +218,7 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
 
         switch cmd {
         case "http":
-            guard let u = arg as? String, u.hasPrefix(google), let url = URL(string: u) else { cevap(id, false, "izin yok"); return }
+            guard let u = arg as? String, ayr.httpOnek.contains(where: { u.hasPrefix($0) }), let url = URL(string: u) else { cevap(id, false, "izin yok"); return }
             var r = URLRequest(url: url); r.timeoutInterval = 25
             URLSession.shared.dataTask(with: r) { data, _, err in
                 let metin = data.map { String(decoding: $0, as: UTF8.self) }
@@ -215,20 +238,17 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
             cevap(id, true, "")
         case "place":
             let a = arg as? [String: Any] ?? [:]
-            var w = CGFloat((a["width"] as? NSNumber)?.doubleValue ?? 150)
-            var h = CGFloat((a["height"] as? NSNumber)?.doubleValue ?? 160)
-            // Panel ekrana sigsin: Dock'un ve ekranin altina tasmasin
+            // Web tarafi tasarim boyutunu (px) ister; pencere ekrana gore olceklenir ve ekrana sigdirilir
+            acik = a["acik"] as? Bool ?? true
+            var t = NSSize(width: CGFloat((a["width"] as? NSNumber)?.doubleValue ?? Double(ayr.acik.width)),
+                           height: CGFloat((a["height"] as? NSNumber)?.doubleValue ?? Double(ayr.acik.height)))
             let vf = (window.screen ?? NSScreen.main ?? NSScreen.screens[0]).visibleFrame
             if ust > vf.maxY { ust = vf.maxY }
-            let bos = ust - vf.minY - 8
-            // Windows'taki oranla: acik takvim ekran genisliginin %21'i, yuksekliginin %66'si kadar
             let z = olcek()
-            if w > 200 { w = (440 * z).rounded(); h = (760 * z).rounded() }
-            else { w = (96 * z).rounded(); h = (100 * z).rounded() }   // kapali: sadece simge
-            if h > bos { h = max(bos, 300) }
-            boyut = NSSize(width: w, height: h)
-            olcegiGonder(z, h)
-            acik = w > 200
+            let bos = (ust - vf.minY - 8) / z
+            if t.height > bos { t.height = max(bos, 300) }
+            boyut = NSSize(width: (t.width * z).rounded(), height: (t.height * z).rounded())
+            olcegiGonder(z, t)
             seviye()
             window.setFrame(cerceve(), display: true, animate: false)
             if acik { NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil) }
@@ -254,14 +274,14 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
     func cevap(_ id: Int, _ ok: Bool, _ deger: String) {
         guard id > 0, let d = try? JSONSerialization.data(withJSONObject: [deger]),
               let dizi = String(data: d, encoding: .utf8) else { return }
-        web.evaluateJavaScript("window.__takvimCevap(\(id),\(ok),\(dizi)[0])", completionHandler: nil)
+        web.evaluateJavaScript("window.__cevap(\(id),\(ok),\(dizi)[0])", completionHandler: nil)
     }
 
     func bildir(_ govde: String) {
         // Imzasiz uygulamada da calisan en basit yol: AppleScript bildirimi
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        p.arguments = ["-e", "on run argv", "-e", "display notification (item 1 of argv) with title \"Takvim Defteri\"", "-e", "end run", govde]
+        p.arguments = ["-e", "on run argv", "-e", "display notification (item 1 of argv) with title (item 2 of argv)", "-e", "end run", govde, ayr.ad]
         try? p.run()
     }
 
@@ -282,7 +302,7 @@ final class Takvim: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
 }
 
 let uygulama = NSApplication.shared
-let takvim = Takvim()
-uygulama.delegate = takvim
-uygulama.setActivationPolicy(.accessory)   // Dock'ta simge yok; menu cubugunda 📅
+let widget = Widget()
+uygulama.delegate = widget
+uygulama.setActivationPolicy(.accessory)   // Dock'ta simge yok; menu cubugunda simgesi
 uygulama.run()
