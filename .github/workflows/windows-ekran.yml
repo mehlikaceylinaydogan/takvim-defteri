@@ -7,6 +7,8 @@ jobs:
   rainmeter:
     # Rainmeter'i kurar, widget'i acar ve Ayarlar ekraninin goruntusunu alir (gercek hesap yok)
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - run: choco install rainmeter -y --no-progress
@@ -39,8 +41,13 @@ jobs:
           & $rm '!SetLanguage' 'x' 2>$null
           & $c "ToggleLang()"; Start-Sleep 4; Foto '5-ayarlar-apple-en'
           Get-ChildItem "$env:APPDATA\Rainmeter" -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Tail 40 }
-      - uses: actions/upload-artifact@v4
+      - name: Ekran goruntulerini depoya koy (docs/windows-test)
         if: always()
-        with:
-          name: ekran
-          path: ekran/*.png
+        shell: bash
+        run: |
+          mkdir -p docs/windows-test && cp ekran/*.png docs/windows-test/ 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/windows-test
+          git commit -m "Windows ekran goruntuleri [skip ci]" || exit 0
+          git push
