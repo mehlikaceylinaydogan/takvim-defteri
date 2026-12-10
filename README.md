@@ -48,6 +48,18 @@ Bunu yapınca tarayıcı hiç açılmaz, eklediğin şey doğrudan Google Takvim
    Google "bu uygulamayı doğrulamadı" derse korkma, kod senin hesabında çalışıyor: **Gelişmiş › projeye git › İzin ver**.
 4. Çıkan **Web uygulaması** bağlantısını kopyala, widget'ta **Yapıştır**'a bas, Enter. "Bağlı ✓" yazısını görürsen tamam.
 
+## 🍎🐧 Mac ve Linux
+
+Takvim Defteri Mac'te ve Linux'ta da çalışır, ek bir widget programı gerekmez. Görünüşü ve özellikleri Windows'takiyle aynı, ekranda da aynı oranda yer kaplar.
+
+<img src="mac-linux/onizleme-mac.png" width="420" alt="Mac'te Takvim Defteri">
+
+**Mac:** Bu depoyu indir (yeşil **Code** › **Download ZIP**), ZIP'i aç. **Terminal**'de `bash ` yaz, **mac-linux/mac/kur.sh** dosyasını Terminal'e sürükle bırak, **Enter**'a bas. Takvim sağ üstte belirir, menü çubuğunda 📅 simgesi çıkar.
+
+**Linux:** Depoyu indir, klasörde terminal aç: `bash mac-linux/linux/kur.sh`. Gereken paketleri kendisi kurar (Ubuntu, Debian, Mint, Fedora, Arch, openSUSE).
+
+Ayrıntılar ve kaldırma: [mac-linux/README.md](mac-linux/README.md)
+
 ## 🔒 Gizlilik: nasıl çalışıyor?
 
 - Şifre istemez, hiçbir şirketin sunucusundan geçmez.
