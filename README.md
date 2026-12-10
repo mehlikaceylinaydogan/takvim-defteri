@@ -2,8 +2,8 @@
 
 # 📅 Takvim Defteri
 
-**Google Takvim'e bağlı, estetik bir masaüstü takvim widget'ı**
-*An aesthetic desktop widget for Windows, Mac and Linux: that adds events straight to Google Calendar*
+**Google ya da Apple Takvim'e bağlı, estetik bir masaüstü takvim widget'ı**
+*An aesthetic desktop widget for Windows, Mac and Linux that adds events straight to Google Calendar (or Apple Calendar on Windows)*
 
 </div>
 
@@ -29,7 +29,8 @@ Takvim Defteri bu adımları tek yere topluyor: masaüstündeki minik takvime t�
 - 🏷️ **5 kategori**, Google'da her biri kendi renginde: 🎂 Doğum günü · ☕ Buluşma · 📚 Okul · 🩺 Randevu · ⭐ Diğer
 - 🔁 **Doğum günleri** her yıl kendiliğinden tekrarlar.
 - 👀 **Yaklaşan 4 etkinlik** widget'ın altında listelenir.
-- 🗑️ **Silme:** yaklaşan bir etkinliğin yanındaki **×**'e iki kez bas, Google Takvim'den de silinir.
+- 🗑️ **Silme:** yaklaşan bir etkinliğin yanındaki **×**'e iki kez bas, Google (ya da Apple) Takvim'den de silinir.
+- 🍎 **Apple Takvim (iCloud):** bilgisayarın Windows ama takvimin iPhone'da mı? Ayarlar'da **Apple**'ı seç; eklediklerin iPhone'undaki Takvim'e gider, oradaki etkinlikler de widget'ta görünür.
 - 🎨 **5 pastel renk:** pembe, mavi, yeşil, sarı, lila (Ayarlar › Renk)
 - 🌍 **Dil:** Türkçe ya da English (Ayarlar › Dil)
 
@@ -50,6 +51,20 @@ Bunu yapınca tarayıcı hiç açılmaz, eklediğin şey doğrudan Google Takvim
    Google "bu uygulamayı doğrulamadı" derse korkma, kod senin hesabında çalışıyor: **Gelişmiş › projeye git › İzin ver**.
 4. Çıkan **Web uygulaması** bağlantısını kopyala, widget'ta **Yapıştır**'a bas, Enter. "Bağlı ✓" yazısını görürsen tamam.
 
+### 🍎 Ya da Apple Takvim'e bağla (bir kez, 3 dakika)
+
+Takvimini iPhone'da, Mac'te, yani Apple Takvim'de (iCloud) tutuyorsan, Windows bilgisayardaki widget doğrudan oraya da ekleyebilir. Yaklaşan etkinliklerin de iCloud'dan okunur. Widget'ta **Ayarlar**'a bas, sağ üstte **Apple**'ı seç ve 3 adımı izle:
+
+1. **Apple'ı aç**'a bas, Apple hesabınla giriş yap (açılan sayfa: [account.apple.com](https://account.apple.com)). **Giriş ve Güvenlik › Uygulamaya Özel Parolalar**'a gir, **+**'ya bas, adına `Takvim` yaz. Apple sana `abcd-efgh-ijkl-mnop` gibi bir parola gösterir: kopyala.
+   Bu seçeneği görmüyorsan Apple hesabında iki adımlı doğrulama kapalıdır; iPhone'da **Ayarlar › adın › Giriş ve Güvenlik**'ten aç.
+2. Widget'ta **Yaz**'a bas, Apple Kimliğini (iCloud e-postanı) yaz, **Enter**.
+3. **Yapıştır**'a bas, **Ctrl+V** ile parolayı yapıştır, **Enter**. Birkaç saniye sonra "Bağlı ✓" yazar.
+
+- Buraya asıl Apple şifreni **yazma**; yalnızca uygulamaya özel parolayı kullan. İstediğin zaman Apple hesabından silebilirsin, silince widget'ın erişimi de biter.
+- Yeni etkinlikler Apple Takvim'deki varsayılan takvime (genelde **Ev / Home**) eklenir. Widget'ta Apple'ın tüm takvimlerindeki yaklaşanlar görünür.
+- Apple Takvim'de etkinliklere renk verilemiyor; kategori, başlığın başındaki işaretten (🎂 ☕ 📚 🩺 ⭐) anlaşılır.
+- Google'a geri dönmek için Ayarlar'da **Google**'ı seçmen yeter; iki bağlantı da kayıtlı kalır.
+
 ## 🍎 Mac'e kurulum
 
 Ek bir widget programı gerekmez; Takvim Defteri kendi küçük uygulamasıyla masaüstünde durur, Windows'taki gibi görünür ve ekranda aynı oranda yer kaplar.
@@ -68,20 +83,23 @@ Menü çubuğunda 📅 simgesi çıkar: oradan açıp küçültebilir, "Bilgisay
 
 Gerekli paketleri kendisi kurar (Ubuntu, Debian, Mint, Pop!_OS, Fedora, Arch, openSUSE). Bilgisayar açılınca kendiliğinden gelir, uygulamalar menüsünde **Takvim Defteri** olarak durur. Kaldırmak için: `bash mac-linux/linux/kaldir.sh`
 
-Google bağlantısı Windows'takiyle aynı: widget'ta **Ayarlar**'a bas ve oradaki 4 adımı izle (Mac'te kısayollar ⌘ ile).
+Google bağlantısı Windows'takiyle aynı: widget'ta **Ayarlar**'a bas ve oradaki 4 adımı izle (Mac'te kısayollar ⌘ ile). Apple Takvim seçeneği şimdilik yalnızca Windows sürümünde var.
 
 Ayrıntılar: [mac-linux/README.md](mac-linux/README.md)
 
 ## 🔒 Gizlilik: nasıl çalışıyor?
 
-- Şifre istemez, hiçbir şirketin sunucusundan geçmez.
-- Bağlantı adımında Google'ına küçük bir **Apps Script** kodu koyarsın. Bu kod yalnızca senin hesabında çalışır ve sadece etkinlik ekler / yaklaşanları okur.
+- Hiçbir aracı şirketin sunucusundan geçmez: widget doğrudan Google'la ya da Apple'la konuşur.
+- **Google:** şifre istemez. Bağlantı adımında Google'ına küçük bir **Apps Script** kodu koyarsın. Bu kod yalnızca senin hesabında çalışır ve sadece etkinlik ekler / yaklaşanları okur.
 - Widget ilk açılışta senin için rastgele bir **anahtar** üretir; kod yalnızca bu anahtarla gelen istekleri kabul eder.
 - Bağlantın ve anahtarın sadece senin bilgisayarında (`@Resources/Variables.inc`) durur. Bu depoda kimsenin kişisel bilgisi yok. **Bağlantını kimseyle paylaşma.**
+- **Apple:** asıl şifren değil, yalnızca Apple'ın verdiği *uygulamaya özel parola* kullanılır. Bu parola Windows'un kendi şifrelemesiyle (DPAPI) `%APPDATA%\Rainmeter\TakvimDefteri-apple.json` dosyasında durur; başka bir bilgisayarda ya da başka bir Windows kullanıcısında açılamaz. Widget iCloud'a (`caldav.icloud.com`) yalnızca takvim için bağlanır (CalDAV), işi `@Resources/Apple.ps1` adlı küçük bir PowerShell betiği yapar; içini açıp okuyabilirsin.
 
 ## 🌍 English
 
 A cute Rainmeter widget for Windows. Click the little calendar, type an event, pick a category and a day, and it lands in your Google Calendar in a matching colour. Switch the language in **Ayarlar › Dil** (Settings › Language). It works instantly through your browser; for one-click adding, follow the 4 steps in Settings to deploy a tiny Google Apps Script in your own account. No passwords, no third-party servers.
+
+Using Apple Calendar on a Windows PC? Pick **Apple** at the top of Settings, create an app-specific password at [account.apple.com](https://account.apple.com) (Sign-In and Security › App-Specific Passwords), then type your Apple Account email and paste that password. Events go straight to iCloud and your upcoming iCloud events show up in the widget. The password is stored only on your PC, encrypted by Windows (DPAPI).
 
 ## 🛠️ Sorun çıkarsa / kaldırma
 
@@ -90,6 +108,8 @@ A cute Rainmeter widget for Windows. Click the little calendar, type an event, p
 - **"Google izin vermedi" yazıyorsa:** dağıtımda Erişim **Herkes** olmalı ve bağlantı `/exec` ile bitmeli.
 - **"Bu Google bağlantısı artık yok" yazıyorsa:** dağıtım silinmiş ya da değişmiş. Apps Script'te **Dağıt › Yeni dağıtım** yap, yeni bağlantıyı widget'ta **Ayarlar › Yapıştır** ile değiştir.
 - **× (sil) işareti görünmüyorsa:** Google'daki kodun eski. **Ayarlar › Kodu aç** ile yeni kodu kopyala, Apps Script'e yapıştır, **Dağıt › Dağıtımları yönet › Düzenle › Yeni sürüm**.
+- **Apple "parolayı kabul etmedi" diyorsa:** Apple Kimliğini doğru yazdığından emin ol ve [account.apple.com](https://account.apple.com)'dan yeni bir uygulamaya özel parola oluşturup 3. adımı yeniden yap. Asıl Apple şifren burada çalışmaz.
+- **Apple seçiliyken hiçbir şey olmuyorsa:** widget PowerShell kullanır; şirket bilgisayarlarında kapatılmış olabilir. Ev bilgisayarlarında açıktır.
 - **Kodu değiştirdiysen:** Apps Script'te **Dağıt › Dağıtımları yönet › Düzenle › Yeni sürüm** demen gerekir.
 - **Sadece takvimi kaldırmak:** takvime sağ tıkla → **Unload skin**.
 
@@ -97,7 +117,8 @@ A cute Rainmeter widget for Windows. Click the little calendar, type an event, p
 
 - `TakvimDefteri.rmskin`: kurulum dosyası
 - 🪟 `rainmeter/TakvimDefteri/`: skin'in kendisi
-- `tools/`: skin'i üreten betik (`build.py`), Lua kodu, dil dosyası ve Google Apps Script kodu
+- `tools/`: skin'i üreten betik (`build.py`), Lua kodu, dil dosyası, Google Apps Script kodu ve Apple (iCloud) bağlantısı (`Apple.ps1`)
+- `tools/test/`, `docs/windows-test/`: GitHub'ın Windows sunucusundaki otomatik deneme (sahte bir takvim sunucusuyla, gerçek hesap yok) ve ekran görüntüleri
 - `mac-linux/`: Mac ve Linux sürümü
   - `mac/`: Mac uygulaması (Swift) ve kurulum betiği
   - `linux/`: Linux uygulaması (GTK) ve kurulum betiği
