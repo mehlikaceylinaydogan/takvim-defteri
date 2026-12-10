@@ -1,0 +1,44 @@
+name: Windows ekran goruntusu
+on:
+  workflow_dispatch:
+jobs:
+  rainmeter:
+    # Rainmeter'i kurar, widget'i acar ve Ayarlar ekraninin goruntusunu alir (gercek hesap yok)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: choco install rainmeter -y --no-progress
+      - name: Widget'i ac ve ekran goruntusu al
+        shell: powershell
+        run: |
+          $rm = 'C:\Program Files\Rainmeter\Rainmeter.exe'
+          $sk = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Rainmeter\Skins'
+          New-Item -ItemType Directory -Force $sk | Out-Null
+          Copy-Item -Recurse rainmeter\TakvimDefteri $sk
+          Start-Process $rm; Start-Sleep 10
+          & $rm '!DeactivateConfig' 'illustro\Clock'; & $rm '!DeactivateConfig' 'illustro\System'; & $rm '!DeactivateConfig' 'illustro\Disk'; & $rm '!DeactivateConfig' 'illustro\Network'; & $rm '!DeactivateConfig' 'illustro\Welcome'
+          & $rm '!ActivateConfig' 'TakvimDefteri' 'TakvimDefteri.ini'; Start-Sleep 4
+          & $rm '!Move' '40' '10' 'TakvimDefteri'; Start-Sleep 1
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          New-Item -ItemType Directory -Force ekran | Out-Null
+          function Foto($ad) {
+            Start-Sleep 3
+            $b = [Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object Drawing.Bitmap 480, 760
+            $g = [Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+            $bmp.Save("ekran\$ad.png"); $g.Dispose(); $bmp.Dispose()
+          }
+          $c = { param($f) & $rm '!CommandMeasure' 'MeasureScript' $f 'TakvimDefteri' }
+          & $c "Toggle()"; Foto '1-ekle'
+          & $c "Show('set')"; Foto '2-ayarlar-google'
+          & $c "SetProvider('apple')"; Foto '3-ayarlar-apple'
+          & $c "Show('add')"; Foto '4-ekle-apple'
+          & $rm '!SetLanguage' 'x' 2>$null
+          & $c "ToggleLang()"; Start-Sleep 4; Foto '5-ayarlar-apple-en'
+          Get-ChildItem "$env:APPDATA\Rainmeter" -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Tail 40 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ekran
+          path: ekran/*.png
