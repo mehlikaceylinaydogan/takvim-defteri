@@ -3,13 +3,15 @@
 # 📅 Takvim Defteri
 
 **Google Takvim'e bağlı, estetik bir masaüstü takvim widget'ı**
-*An aesthetic Windows desktop widget that adds events straight to Google Calendar*
-
-<img src="docs/onizleme.png" width="300" alt="Takvim Defteri önizleme">
-
-## ⬇️ [Tek tıkla indir: TakvimDefteri.rmskin](https://github.com/mehlikaceylinaydogan/takvim-defteri/raw/main/TakvimDefteri.rmskin)
+*An aesthetic desktop widget for Windows, Mac and Linux: that adds events straight to Google Calendar*
 
 </div>
+
+| 🪟 Windows | 🍎 Mac | 🐧 Linux |
+|:-:|:-:|:-:|
+| <img src="docs/onizleme.png" width="250" alt="Windows"> | <img src="mac-linux/onizleme-mac.png" width="250" alt="Mac"> | <img src="mac-linux/onizleme-linux.png" width="250" alt="Linux"> |
+| **[⬇️ TakvimDefteri.rmskin](https://github.com/mehlikaceylinaydogan/takvim-defteri/raw/main/TakvimDefteri.rmskin)** | **[Kurulum ↓](#-mace-kurulum)** | **[Kurulum ↓](#-linuxa-kurulum)** |
+
 
 ---
 
@@ -31,7 +33,7 @@ Takvim Defteri bu adımları tek yere topluyor: masaüstündeki minik takvime t�
 - 🎨 **5 pastel renk:** pembe, mavi, yeşil, sarı, lila (Ayarlar › Renk)
 - 🌍 **Dil:** Türkçe ya da English (Ayarlar › Dil)
 
-## 🚀 Kurulum (2 adım)
+## 🪟 Windows'a kurulum
 
 1. Önce ücretsiz [Rainmeter](https://www.rainmeter.net/)'ı kur. Kurulumda **Launch Rainmeter on startup** kutusu işaretli kalsın, böylece takvim bilgisayar her açıldığında kendiliğinden gelir.
 2. Yukarıdaki dosyayı indir, çift tıkla ve **Install**'a bas. Takvim sağ üstte belirir; tutup sürükleyerek istediğin yere taşıyabilirsin.
@@ -48,17 +50,27 @@ Bunu yapınca tarayıcı hiç açılmaz, eklediğin şey doğrudan Google Takvim
    Google "bu uygulamayı doğrulamadı" derse korkma, kod senin hesabında çalışıyor: **Gelişmiş › projeye git › İzin ver**.
 4. Çıkan **Web uygulaması** bağlantısını kopyala, widget'ta **Yapıştır**'a bas, Enter. "Bağlı ✓" yazısını görürsen tamam.
 
-## 🍎🐧 Mac ve Linux
+## 🍎 Mac'e kurulum
 
-Takvim Defteri Mac'te ve Linux'ta da çalışır, ek bir widget programı gerekmez. Görünüşü ve özellikleri Windows'takiyle aynı, ekranda da aynı oranda yer kaplar.
+Ek bir widget programı gerekmez; Takvim Defteri kendi küçük uygulamasıyla masaüstünde durur, Windows'taki gibi görünür ve ekranda aynı oranda yer kaplar.
 
-<img src="mac-linux/onizleme-mac.png" width="420" alt="Mac'te Takvim Defteri">
+1. Bu depoyu indir: yeşil **Code** düğmesi › **Download ZIP**, sonra ZIP'e çift tıkla.
+2. **Terminal**'i aç (Spotlight'ta ⌘ Boşluk, "Terminal" yaz).
+3. `bash ` yaz (sonunda bir boşluk), Finder'dan **mac-linux/mac/kur.sh** dosyasını Terminal penceresine sürükle bırak, **Enter**'a bas.
+4. İlk seferde Mac "geliştirici araçları" kurmak isteyebilir: **Yükle**'ye bas, bitince 3. adımı tekrarla.
 
-**Mac:** Bu depoyu indir (yeşil **Code** › **Download ZIP**), ZIP'i aç. **Terminal**'de `bash ` yaz, **mac-linux/mac/kur.sh** dosyasını Terminal'e sürükle bırak, **Enter**'a bas. Takvim sağ üstte belirir, menü çubuğunda 📅 simgesi çıkar.
+Menü çubuğunda 📅 simgesi çıkar: oradan açıp küçültebilir, "Bilgisayar açılınca başlasın"ı açıp kapatabilirsin. Uygulama senin Mac'inde derlendiği için "tanınmayan geliştirici" uyarısı çıkmaz. Kaldırmak için: `bash mac-linux/mac/kaldir.sh`
 
-**Linux:** Depoyu indir, klasörde terminal aç: `bash mac-linux/linux/kur.sh`. Gereken paketleri kendisi kurar (Ubuntu, Debian, Mint, Fedora, Arch, openSUSE).
+## 🐧 Linux'a kurulum
 
-Ayrıntılar ve kaldırma: [mac-linux/README.md](mac-linux/README.md)
+1. Depoyu indir ve aç (ya da `git clone`).
+2. Klasörde terminal aç: `bash mac-linux/linux/kur.sh`
+
+Gerekli paketleri kendisi kurar (Ubuntu, Debian, Mint, Pop!_OS, Fedora, Arch, openSUSE). Bilgisayar açılınca kendiliğinden gelir, uygulamalar menüsünde **Takvim Defteri** olarak durur. Kaldırmak için: `bash mac-linux/linux/kaldir.sh`
+
+Google bağlantısı Windows'takiyle aynı: widget'ta **Ayarlar**'a bas ve oradaki 4 adımı izle (Mac'te kısayollar ⌘ ile).
+
+Ayrıntılar: [mac-linux/README.md](mac-linux/README.md)
 
 ## 🔒 Gizlilik: nasıl çalışıyor?
 
@@ -84,8 +96,13 @@ A cute Rainmeter widget for Windows. Click the little calendar, type an event, p
 ## 📁 İçindekiler
 
 - `TakvimDefteri.rmskin`: kurulum dosyası
-- `rainmeter/TakvimDefteri/`: skin'in kendisi
+- 🪟 `rainmeter/TakvimDefteri/`: skin'in kendisi
 - `tools/`: skin'i üreten betik (`build.py`), Lua kodu, dil dosyası ve Google Apps Script kodu
+- `mac-linux/`: Mac ve Linux sürümü
+  - `mac/`: Mac uygulaması (Swift) ve kurulum betiği
+  - `linux/`: Linux uygulaması (GTK) ve kurulum betiği
+  - `web/`: widget'ın arayüzü (iki platformda ortak)
+  - `test/`, `docs/mac-test/`: GitHub'ın Mac sunucusundaki otomatik deneme ve ekran görüntüleri
 
 ## Fontlar
 
