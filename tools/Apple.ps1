@@ -63,7 +63,7 @@ function Sakla([string]$s) {
   return [Convert]::ToBase64String($b)
 }
 
-function Ac([string]$s) {
+function ParolaAc([string]$s) {
   $b = [Convert]::FromBase64String($s)
   if ($env:OS -eq 'Windows_NT') {
     Add-Type -AssemblyName System.Security
@@ -137,7 +137,7 @@ function Mutlak([string]$taban, [string]$yol) {
 function AyarOku {
   if (-not $Dosya -or -not (Test-Path -LiteralPath $Dosya)) { Cevap 'BAGLI_DEGIL' }
   $a = [IO.File]::ReadAllText($Dosya, $UTF8) | ConvertFrom-Json
-  try { $pw = Ac $a.parola } catch { Cevap ('BAGLI_DEGIL' + $(if ($env:TAKVIM_DAV_KOK) { ' ' + $_.Exception.Message } else { '' })) }
+  try { $pw = ParolaAc $a.parola } catch { Cevap ('BAGLI_DEGIL' + $(if ($env:TAKVIM_DAV_KOK) { ' ' + $_.Exception.Message } else { '' })) }
   YetkiAyarla $a.kimlik $pw
   return $a
 }

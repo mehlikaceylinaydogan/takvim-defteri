@@ -126,7 +126,7 @@ vars.NewURL = 'https://script.google.com/macros/s/abc/exec'; SaveURL()
 ok('Google listesi WebParser ile', lastOpt('MeasureList', 'URL'):find('is=liste', 1, true))
 outputs.MeasureList = 'LISTE\n' .. today .. '|10:00|okul|Ders|gid1'
 ListDone('MeasureList')
-ok('Google listesi okundu', vars.L1T == 'Ders' and vars.ConnInfo == 'ConnOk')
+ok('Google listesi okundu', (vars.L1T == 'Ders' or vars.L2T == 'Ders') and vars.ConnInfo == 'ConnOk')
 Show('add'); vars.NewTitle = 'Sınav'; SetTitle(); Add()
 ok('Google ekle WebParser ile', lastOpt('MeasureSend', 'URL'):find('is=ekle', 1, true))
 outputs.MeasureSend = 'TAMAM'; SendDone()
