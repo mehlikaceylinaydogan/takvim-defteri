@@ -88,14 +88,16 @@ function Istek([string]$yontem, [string]$adres, [string]$govde = '', [string]$de
     $r.Headers['Authorization'] = $script:Yetki
     if ($derinlik) { $r.Headers['Depth'] = $derinlik }
     foreach ($k in $ek.Keys) { $r.Headers[$k] = $ek[$k] }
-    if ($govde) {
-      $b = $UTF8.GetBytes($govde)
-      $r.ContentType = $(if ($govde.StartsWith('BEGIN:VCALENDAR')) { 'text/calendar; charset=utf-8' } else { 'application/xml; charset=utf-8' })
-      $r.ContentLength = $b.Length
-      $st = $r.GetRequestStream(); $st.Write($b, 0, $b.Length); $st.Close()
-    }
     $cvp = $null
-    try { $cvp = $r.GetResponse() }
+    try {
+      if ($govde) {
+        $b = $UTF8.GetBytes($govde)
+        $r.ContentType = $(if ($govde.StartsWith('BEGIN:VCALENDAR')) { 'text/calendar; charset=utf-8' } else { 'application/xml; charset=utf-8' })
+        $r.ContentLength = $b.Length
+        $st = $r.GetRequestStream(); $st.Write($b, 0, $b.Length); $st.Close()
+      }
+      $cvp = $r.GetResponse()
+    }
     catch {
       $ex = $_.Exception
       while ($ex -and -not ($ex -is [Net.WebException])) { $ex = $ex.InnerException }
