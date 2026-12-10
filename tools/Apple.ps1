@@ -137,7 +137,7 @@ function Mutlak([string]$taban, [string]$yol) {
 function AyarOku {
   if (-not $Dosya -or -not (Test-Path -LiteralPath $Dosya)) { Cevap 'BAGLI_DEGIL' }
   $a = [IO.File]::ReadAllText($Dosya, $UTF8) | ConvertFrom-Json
-  try { $pw = Ac $a.parola } catch { Cevap 'BAGLI_DEGIL' }
+  try { $pw = Ac $a.parola } catch { Cevap ('BAGLI_DEGIL' + $(if ($env:TAKVIM_DAV_KOK) { ' ' + $_.Exception.Message } else { '' })) }
   YetkiAyarla $a.kimlik $pw
   return $a
 }

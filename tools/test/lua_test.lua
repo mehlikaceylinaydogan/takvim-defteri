@@ -6,7 +6,8 @@ local vars = {['@'] = dir .. '/res/', SETTINGSPATH = dir .. '/', Sk = 'TakvimDef
   Saglayici = 'google', ScriptURL = '', Bob = '1', Lang = 'tr', AppleID = '', AppleBagli = '', AppleAd = ''}
 local bangs, outputs = {}, {}
 SKIN = {
-  GetVariable = function(_, k) return vars[k] end,
+  -- language strings come back as their own names (T_ConnOkA -> ConnOkA)
+  GetVariable = function(_, k) if vars[k] == nil and k:sub(1, 2) == 'T_' then return k:sub(3) end return vars[k] end,
   Bang = function(_, ...)
     local a = {...}
     bangs[#bangs + 1] = a
@@ -42,7 +43,7 @@ SetProvider('apple')
 ok('Saglayici=apple yazildi', vars.Saglayici == 'apple')
 ok('Google adimlari gizlendi', sawBang('!HideMeterGroup', 'SetG'))
 ok('dugme renkleri: Apple secili', vars.PAT == '255,255,255')
-ok('bagli degil yazisi', vars.ConnInfo == 'ConnNone')
+ok('bagli degil yazisi', vars.ConnInfo == 'ConnNoneA')
 Show('add')
 ok('ekle dugmesi Apple\'a bagla der', vars.AddLbl == 'OpenGoogleA')
 vars.NewTitle = 'Deneme'; SetTitle(); Add()
@@ -104,7 +105,7 @@ Del(1)
 p = lastOpt('MeasureASend', 'Parameter')
 ok('sil href hex ile gider', p:find('-Is sil -Href ' .. hex(href), 1, true))
 outputs.MeasureASend = 'SILINDI'; SendDone('MeasureASend')
-ok('silindi', vars.Status == 'Deleted')
+ok('silindi', vars.Status == 'DeletedA')
 
 print('hatalar')
 outputs.MeasureAList = 'PAROLA'; Test(); ListDone('MeasureAList')
