@@ -72,10 +72,6 @@ Google bağlantısı Windows'takiyle aynı: widget'ta **Ayarlar**'a bas ve orada
 
 Ayrıntılar: [mac-linux/README.md](mac-linux/README.md)
 
-## 📱 Tablet ve telefon (Android, Samsung, iPad)
-
-Rainmeter yalnızca Windows'ta çalıştığı için `.rmskin` tablete kurulmaz. Takvim Defteri için tablette çalışan bir sürüm **henüz yok**. İleride web sürümü eklenmesi planlanıyor.
-
 ## 🔒 Gizlilik: nasıl çalışıyor?
 
 - Şifre istemez, hiçbir şirketin sunucusundan geçmez.
