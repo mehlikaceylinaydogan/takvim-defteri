@@ -1,4 +1,4 @@
--- Masaustu takvim: masaustunden Google Takvim'e hizli etkinlik ekleme
+-- Masaustu takvim: masaustunden Google ya da Apple (iCloud) Takvim'e hizli etkinlik ekleme
 local view = 'mini'
 local cat = 1
 local vy, vm
@@ -123,6 +123,17 @@ function io.open(path, mode)
 end
 local function set(k, v) SKIN:Bang('!SetVariable', k, v) end
 local function L(k) return SKIN:GetVariable('T_' .. k) or k end
+-- which calendar: 'google' (Apps Script link) or 'apple' (iCloud through Apple.ps1)
+local function apple() return V('Saglayici') == 'apple' end
+local function linked() if apple() then return V('AppleBagli') == '1' end return V('ScriptURL') ~= '' end
+-- the Apple wording of a text when there is one (T_xxxA)
+local function LP(k)
+  if apple() then
+    local v = SKIN:GetVariable('T_' .. k .. 'A')
+    if v and v ~= '' then return v end
+  end
+  return L(k)
+end
 local function fmt(f, t) return (L(f):gsub('{(%a)}', function(c) return t[c] or '' end)) end
 local function trim(s) return ((s or ''):gsub('^%s+', ''):gsub('%s+$', '')) end
 local function enc(s)
@@ -198,6 +209,18 @@ local function logReply(kind, m, r)
 end
 
 local function hexOf(x) return (x:gsub('.', function(ch) return string.format('%02x', ch:byte()) end)) end
+local function unhex(h) return ((h or ''):gsub('%x%x', function(c) return string.char(tonumber(c, 16)) end)) end
+
+-- Apple: Apple.ps1 runs hidden through the RunCommand plugin and answers like the Google code
+-- (TAMAM, LISTEH, SILINDI ...). Text goes both ways as hex, so Turkish letters never break.
+local function runApple(m, is, args)
+  local p = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' .. V('@') .. 'Apple.ps1" -Dosya "' ..
+    V('SETTINGSPATH') .. V('Sk') .. '-apple.json" -Is ' .. is .. (args or '')
+  lastUrl[m] = 'apple ' .. is  -- never the password
+  SKIN:Bang('!SetOption', m, 'Parameter', p)
+  SKIN:Bang('!UpdateMeasure', m)
+  SKIN:Bang('!CommandMeasure', m, 'Run')
+end
 
 local function fetch(m, url)
   lastUrl[m] = url
@@ -208,18 +231,22 @@ local function fetch(m, url)
 end
 
 function RefreshList()
-  local url = V('ScriptURL')
-  if url == '' then return end
+  if not linked() then return end
   lastList = os.time()
+  if apple() then runApple('MeasureAList', 'liste'); return end
+  local url = V('ScriptURL')
   fetch('MeasureList', url .. '?k=' .. enc(V('Key')) .. '&is=liste&u=' .. os.time())
 end
 
 local function explain(r)
+  if r:find('^PAROLA') then return L('ErrApplePw') end
+  if r:find('^AG') then return L('NoNet') end
+  if r:find('^BAGLI_DEGIL') then return L('NeedApple') end
   if r:find('^ANAHTAR') then return L('ErrKey') end
   if r:find('^HATA') then return trim(r:sub(5)) end
   if r:find('Bulunamad') or r:find('Not Found') or r:find('not found') then return L('ErrGone') end
   if r:find('<') then return L('ErrPerm') end
-  return L('ErrOdd')
+  return LP('ErrOdd')
 end
 
 -- ---------- start ----------
@@ -299,13 +326,13 @@ function Update()
     busyAt = now
     fetch('MeasureSend', lastUrl.MeasureSend)
   end
-  if busy and now - busyAt > 30 then
+  if busy and now - busyAt > (apple() and 50 or 30) then
     busy = false
-    SKIN:Bang('!DisableMeasure', 'MeasureSend')
-    status = L('NoAnswer')
+    if not apple() then SKIN:Bang('!DisableMeasure', 'MeasureSend') end
+    status = LP('NoAnswer')
     Draw()
   end
-  if not busy and V('ScriptURL') ~= '' and now - lastList > 600 then RefreshList() end
+  if not busy and linked() and now - lastList > 600 then RefreshList() end
   return 0
 end
 
@@ -317,7 +344,10 @@ function Show(v)
   for _, g in ipairs({'Panel', 'Add', 'Set'}) do
     SKIN:Bang(vis[v][g] and '!ShowMeterGroup' or '!HideMeterGroup', g)
   end
-  if v == 'set' then status = '' end
+  if v == 'set' then
+    status = ''
+    SKIN:Bang('!HideMeterGroup', apple() and 'SetG' or 'SetA')
+  end
   Draw()
 end
 
@@ -337,7 +367,7 @@ end
 function Draw()
   if not sy then return end
   local t = os.date('*t')
-  local url = V('ScriptURL')
+  local on = linked()
   -- title
   if title ~= '' then set('TitleShow', title); set('TitleCol', V('Ink'))
   else set('TitleShow', L('Placeholder')); set('TitleCol', V('Mute')) end
@@ -428,7 +458,7 @@ function Draw()
   local when = fmt('DateFmt', {d = sd, M = L('M' .. sm), W = L('D' .. w)})
   if c.k ~= 'dogum' and timeStr ~= '' then when = when .. ' · ' .. timeStr end
   set('Summary', when .. ' · ' .. L('Cat' .. cat))
-  local lbl = url == '' and L('OpenGoogle') or L('AddBtn')
+  local lbl = on and L('AddBtn') or LP('OpenGoogle')
   if busy and sendKind == 'ekle' then lbl = L('Adding') elseif addedAt then lbl = L('AddedBtn') end
   set('AddLbl', lbl)
   set('Status', status)
@@ -469,30 +499,39 @@ function Draw()
   end
   for _, it in ipairs(rows) do if it.d == todayS then badge = badge + 1 end end
   local info = ''
-  if url == '' then
-    info = L('InfoNoURL')
+  if not on then
+    info = LP('InfoNoURL')
   elseif conn == 'ok' and #rows == 0 then
     info = L('InfoEmpty')
   elseif conn == nil then
     info = L('InfoLoading')
   elseif conn ~= 'ok' then
-    info = L('InfoErr')
+    info = LP('InfoErr')
   end
   set('ListInfo', info)
   set('Badge', badge > 0 and tostring(badge) or '')
   set('BadgeA', badge > 0 and '255' or '0')
   -- settings
   local ci, cc = '', V('Mute')
-  if url == '' then ci = L('ConnNone')
-  elseif conn == 'ok' then ci = L('ConnOk'); cc = V('Berry')
+  if not on then
+    ci = LP('ConnNone')
+    if apple() and V('AppleID') ~= '' then ci = fmt('ConnIdA', {t = V('AppleID')}) end
+  elseif conn == 'ok' then
+    ci = LP('ConnOk'); cc = V('Berry')
+    if apple() and V('AppleAd') ~= '' then ci = ci .. ' (' .. V('AppleAd') .. ')' end
+  elseif conn == 'pw' then ci = L('ErrApplePw'); cc = V('Red')
   elseif conn == 'key' then ci = L('ConnKey'); cc = V('Red')
   elseif conn == 'gone' then ci = L('ConnGone'); cc = V('Red')
-  elseif conn == 'err' then ci = L('ConnErr'); cc = V('Red')
+  elseif conn == 'err' then ci = LP('ConnErr'); cc = V('Red')
   elseif conn == 'net' then ci = L('ConnNet'); cc = V('Red')
   else ci = L('ConnTry') end
   set('ConnInfo', ci); set('ConnCol', cc)
   for i, th in ipairs(THEMES) do set('Sw' .. i .. 'A', th == V('Theme') and '255' or '0') end
   set('BobTxt', V('Bob') == '1' and L('On') or L('Off'))
+  -- Google / Apple switch
+  local a = apple()
+  set('PGF', a and '255,255,255,140' or V('Pink2')); set('PGT', a and V('HeadInk') or '255,255,255')
+  set('PAF', a and V('Pink2') or '255,255,255,140'); set('PAT', a and '255,255,255' or V('HeadInk'))
   SKIN:Bang('!UpdateMeter', '*')
   SKIN:Bang('!Redraw')
 end
@@ -604,8 +643,14 @@ function Add()
   pendingAdd = false
   local c = CATS[cat]
   local t = (c.k == 'dogum') and '' or timeStr
+  if apple() and not linked() then
+    Show('set')
+    status = L('NeedApple')
+    Draw()
+    return
+  end
   local url = V('ScriptURL')
-  if url == '' then openTemplate(c, t); return end
+  if url == '' and not apple() then openTemplate(c, t); return end
   local nonce = tostring(os.time()) .. tostring(math.random(100000, 999999))
   -- title goes plain (older Google code) and as hex; 'kat' because Google reserves the parameter name 'c'
   local hex = hexOf(title)
@@ -619,13 +664,20 @@ function Add()
   retryAt = nil
   status = ''
   Draw()
+  if apple() then
+    runApple('MeasureASend', 'ekle', ' -Baslik ' .. hex .. ' -Tarih ' .. lastAdd.d .. ' -Kat ' .. c.k ..
+      (t ~= '' and (' -Saat ' .. t:gsub(':', '')) or '') .. ' -Uid ' .. nonce)
+    return
+  end
   fetch('MeasureSend', full)
 end
 
-function SendDone()
+function SendDone(m)
   if not busy then return end
-  local r = trim(SKIN:GetMeasure('MeasureSend'):GetStringValue())
-  logReply(sendKind, 'MeasureSend', r)
+  m = m or 'MeasureSend'
+  if (m == 'MeasureASend') ~= (sendKind == 'baglan' or sendKind == 'kaldir' or apple()) then return end
+  local r = trim(SKIN:GetMeasure(m):GetStringValue())
+  logReply(sendKind, m, r)
   local ok = r:find('^TAMAM') or r:find('^SILINDI')
   if not ok then
     -- Google sometimes answers with a passing error page: ask again (the script adds an event only once)
@@ -638,10 +690,34 @@ function SendDone()
   end
   busy = false
   retryAt = nil
-  SKIN:Bang('!DisableMeasure', 'MeasureSend')
+  if m == 'MeasureSend' then SKIN:Bang('!DisableMeasure', 'MeasureSend') end
+  if sendKind == 'baglan' then
+    if r:find('^TAMAM') then
+      local ad = unhex(trim(r:sub(6)))
+      local inc = V('@') .. 'Variables.inc'
+      SKIN:Bang('!WriteKeyValue', 'Variables', 'AppleBagli', '1', inc)
+      SKIN:Bang('!WriteKeyValue', 'Variables', 'AppleAd', ad, inc)
+      set('AppleBagli', '1'); set('AppleAd', ad)
+      status = L('ConnTested')
+      conn = nil
+      testing = true
+      listTries = 0
+      RefreshList()
+    else
+      status = L('AppleFail') .. explain(r)
+      conn = r:find('^PAROLA') and 'pw' or nil
+    end
+    Draw()
+    return
+  end
+  if sendKind == 'kaldir' then
+    status = L('Unlinked')
+    Draw()
+    return
+  end
   if sendKind == 'sil' then
     if r:find('^SILINDI') then
-      status = L('Deleted')
+      status = LP('Deleted')
       if delItem then forget(delItem.d, delItem.t) end
       RefreshList()
     elseif r:find('^LISTE') then
@@ -656,7 +732,7 @@ function SendDone()
       if n > 26 then short = short .. '…'; break end
       short = short .. ch
     end
-    status = fmt('Added', {t = short})
+    status = fmt(apple() and 'AddedA' or 'Added', {t = short})
     remember(lastAdd.d, lastAdd.k, lastAdd.t, lastAdd.tm)
     addedAt = os.time()
     title = ''
@@ -688,6 +764,7 @@ function Del(i)
   retryAt = nil
   status = L('Deleting')
   Draw()
+  if apple() then runApple('MeasureASend', 'sil', ' -Href ' .. hexOf(it.id)); return end
   fetch('MeasureSend', V('ScriptURL') .. '?k=' .. enc(V('Key')) .. '&is=sil&ih=' .. hexOf(it.id) ..
     '&u=' .. os.time() .. math.random(100000, 999999))
 end
@@ -701,14 +778,18 @@ function SendFail()
   Draw()
 end
 
-function ListDone()
-  local r = SKIN:GetMeasure('MeasureList'):GetStringValue():gsub('\r', '')
+function ListDone(m)
+  m = m or 'MeasureList'
+  if (m == 'MeasureAList') ~= apple() then return end  -- an answer from the calendar that is no longer chosen
+  local r = trim(SKIN:GetMeasure(m):GetStringValue():gsub('\r', ''))
   if r:sub(1, 5) == 'LISTE' then
+    local hx = r:sub(1, 6) == 'LISTEH'
     items = {}
     for line in r:gmatch('[^\n]+') do
       local f = {}
       for x in (line .. '|'):gmatch('([^|]*)|') do f[#f + 1] = x end
       if f[1] and f[1]:match('^%d+%-%d+%-%d+$') and f[4] then
+        if hx then f[4] = unhex(f[4]); f[5] = unhex(f[5]) end
         items[#items + 1] = {d = f[1], tm = f[2], k = f[3], t = f[4], id = f[5] or ''}
       end
     end
@@ -718,6 +799,9 @@ function ListDone()
     if g then g:write(os.date('%Y-%m-%d %H:%M:%S') .. ' liste: ' .. #items .. ' etkinlik\n'); g:close() end
     if testing then status = L('ConnTested') end
   elseif r:find('^ANAHTAR') then conn = 'key'
+  elseif r:find('^PAROLA') then conn = 'pw'
+  elseif r:find('^AG') then conn = 'net'
+  elseif r:find('^BAGLI_DEGIL') then conn = 'err'
   elseif r:find('<') and listTries < 2 then
     listTries = listTries + 1
     lastList = os.time() - 595
@@ -725,7 +809,7 @@ function ListDone()
     return
   elseif r:find('Bulunamad') or r:find('Not Found') or r:find('not found') then conn = 'gone'
   else conn = 'err' end
-  if conn ~= 'ok' then logReply('liste', 'MeasureList', r) end
+  if conn ~= 'ok' then logReply('liste', m, r) end
   testing = false
   Draw()
 end
@@ -782,7 +866,7 @@ function SaveURL()
 end
 
 function Test()
-  if V('ScriptURL') == '' then status = L('NeedURL'); Draw(); return end
+  if not linked() then status = LP('NeedURL'); Draw(); return end
   conn = nil
   testing = true
   listTries = 0
@@ -791,6 +875,19 @@ function Test()
 end
 
 function Unlink()
+  if apple() then
+    if busy then return end
+    local inc = V('@') .. 'Variables.inc'
+    SKIN:Bang('!WriteKeyValue', 'Variables', 'AppleBagli', '', inc)
+    SKIN:Bang('!WriteKeyValue', 'Variables', 'AppleAd', '', inc)
+    set('AppleBagli', ''); set('AppleAd', '')
+    conn = nil; items = {}
+    sendKind = 'kaldir'; busy = true; busyAt = os.time()
+    status = L('Unlinked')
+    Draw()
+    runApple('MeasureASend', 'kaldir')
+    return
+  end
   set('NewURL', '')
   SaveURL()
   status = L('Unlinked')
@@ -809,4 +906,47 @@ function ToggleBob()
   SKIN:Bang('!WriteKeyValue', 'Variables', 'Bob', b, V('@') .. 'Variables.inc')
   set('Bob', b)
   Draw()
+end
+
+-- ---------- Apple (iCloud) ----------
+function SetProvider(p)
+  if busy or (p ~= 'google' and p ~= 'apple') or V('Saglayici') == p then return end
+  SKIN:Bang('!WriteKeyValue', 'Variables', 'Saglayici', p, V('@') .. 'Variables.inc')
+  set('Saglayici', p)
+  conn = nil
+  items = {}
+  listTries = 0
+  Show('set')
+  RefreshList()
+end
+
+function OpenApple()
+  SKIN:Bang('["https://account.apple.com/account/manage"]')
+end
+
+function SaveAppleID()
+  local id = trim(V('NewAppleID'))
+  if id ~= '' and not id:find('^[^%s@]+@[^%s@]+%.[^%s@]+$') then
+    status = L('BadAppleID')
+    Draw()
+    return
+  end
+  SKIN:Bang('!WriteKeyValue', 'Variables', 'AppleID', id, V('@') .. 'Variables.inc')
+  set('AppleID', id)
+  status = id ~= '' and L('AppleIDOk') or ''
+  Draw()
+end
+
+function SaveApplePw()
+  local pw = (V('NewApplePw'):gsub('%s', ''))
+  set('NewApplePw', '')
+  if pw == '' or busy then return end
+  if V('AppleID') == '' then status = L('NeedAppleID'); Draw(); return end
+  sendKind = 'baglan'
+  busy = true
+  busyAt = os.time()
+  status = L('AppleTrying')
+  conn = nil
+  Draw()
+  runApple('MeasureASend', 'baglan', ' -Id ' .. hexOf(V('AppleID')) .. ' -Parola ' .. hexOf(pw))
 end

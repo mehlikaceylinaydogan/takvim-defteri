@@ -24,11 +24,16 @@ def w16(path, text):
 
 w16(f'{base}/{R}/Variables.inc',
     "[Variables]\n; Google bağlantın ve anahtarın burada durur (kimseyle paylaşma)\nScriptURL=\nKey=\nBob=1\nLang=tr\nStartView=\n"
+    # Apple (iCloud): hangi takvim, Apple Kimliği ve bağlı mı. Parola burada değil, Windows'un şifrelediği ayrı bir dosyada durur
+    "Saglayici=google\nAppleID=\nAppleBagli=\nAppleAd=\n"
     # ç/ğ/ş gibi harfli Windows kullanıcı adlarında Lua dosya açamazsa kayıtlar burada durur, güncellemede korunur
     + ''.join(f'KV_{SK}_{k}_txt=\n' for k in ('etkinlikler', 'tema')))
 lua = open(f'{HERE}/Takvim.lua', encoding='utf-8').read()
 w16(f'{base}/{R}/Takvim.lua', lua)
 shutil.copy(f'{HERE}/GoogleKodu.txt', f'{base}/{R}/GoogleKodu.txt')
+ps = open(f'{HERE}/Apple.ps1', encoding='utf-8').read()
+assert ps.isascii(), 'Apple.ps1 yalnizca ASCII olmali (Windows PowerShell 5.1 BOMsuz dosyayi ANSI okur)'
+open(f'{base}/{R}/Apple.ps1', 'w', encoding='ascii', newline='').write(ps.replace('\r\n', '\n').replace('\n', '\r\n'))
 # language files, with chip sizes that fit each language
 _fp = f'{FONTS}/Nunito-ExtraBold.ttf'
 for lang, li in (('tr', 0), ('en', 1)):
@@ -110,7 +115,8 @@ OY = 70  # panel starts below the mini calendar
 def pill(name, group, x, y, w, text, action, fill='255,255,255,140', hover='255,255,255,255', color='#HeadInk#', h=28, size=9):
     sec(name + 'Bg', Meter='Shape', X=x, Y=y + OY, Shape=f'Rectangle 0,0,{w},{h},{h // 2} | Fill Color {fill} | StrokeWidth 0',
         MouseOverAction=f'[!SetOption {name}Bg Shape "Rectangle 0,0,{w},{h},{h // 2} | Fill Color {hover} | StrokeWidth 0"][!UpdateMeter {name}Bg][!Redraw]',
-        MouseLeaveAction=f'[!SetOption {name}Bg Shape "Rectangle 0,0,{w},{h},{h // 2} | Fill Color {fill} | StrokeWidth 0"][!UpdateMeter {name}Bg][!Redraw]',
+        # #*Var*# keeps a changing fill (the Google / Apple switch) as a variable after the mouse leaves
+        MouseLeaveAction=f'[!SetOption {name}Bg Shape "Rectangle 0,0,{w},{h},{h // 2} | Fill Color {fill} | StrokeWidth 0"][!UpdateMeter {name}Bg][!Redraw]'.replace('#PGF#', '#*PGF*#').replace('#PAF#', '#*PAF*#'),
         LeftMouseUpAction=action, DynamicVariables=1, Group=group, Hidden=1)
     sec(name, Meter='String', MeterStyle='StyTxt', X=x + w // 2, Y=y + OY + h // 2, StringAlign='CenterCenter', FontWeight=800, FontSize=size,
         FontColor=color, Text=text, Group=group)
@@ -133,7 +139,7 @@ DynamicWindowSize=1
 
 [Metadata]
 Name={NAME}
-Information=Masaüstünde minik bir takvim. Tıkla, yaz, kategori seç: etkinlik Google Takvim'ine eklenir.
+Information=Masaüstünde minik bir takvim. Tıkla, yaz, kategori seç: etkinlik Google ya da Apple Takvim'ine eklenir.
 Version=1.0
 
 [Variables]
@@ -153,6 +159,12 @@ TitleCol=160,113,134
 NewTitle=
 StatusCol=194,24,91
 NewURL=
+NewAppleID=
+NewApplePw=
+PGF=229,143,177
+PGT=255,255,255
+PAF=255,255,255,140
+PAT=58,16,39
 MonLbl=
 TimeShow=saat seç
 AllF=247,198,217
@@ -632,6 +644,11 @@ sec('MeasureSend', UpdateRate=36000, FinishAction=act('SendDone()'), OnConnectEr
     OnRegExpErrorAction=act('SendFail()'), **web)
 sec('MeasureList', UpdateRate=36000, FinishAction=act('ListDone()'), OnConnectErrorAction=act('ListFail()'),
     OnRegExpErrorAction=act('ListFail()'), **web)
+# Apple (iCloud): Apple.ps1 runs hidden in PowerShell, which every Windows has
+ps = dict(Measure='Plugin', Plugin='RunCommand', Program='powershell.exe', Parameter='', State='Hide', OutputType='ANSI',
+          Timeout=45000, DynamicVariables=1)
+sec('MeasureASend', FinishAction=act("SendDone('MeasureASend')"), **ps)
+sec('MeasureAList', FinishAction=act("ListDone('MeasureAList')"), **ps)
 inp = dict(Measure='Plugin', Plugin='InputText', FontFace='Nunito', FontSize=10, FontColor='#Ink#', SolidColor='255,255,255',
            FocusDismiss=1, DynamicVariables=1)
 # note: FocusDismiss must stay 1. While an InputText box is open the whole skin stops reacting, so a box that
@@ -640,6 +657,10 @@ sec('MeasureTitle', X=28, Y=OY + 104, W=344, H=24, DefaultValue='#Title#',
     Command1='[!SetVariable NewTitle """$UserInput$"""]' + act('SetTitle()'), OnDismissAction=act('TitleGone()'), **inp)
 sec('MeasureURL', X=20, Y=OY + 362, W=360, H=24, DefaultValue='',
     Command1='[!SetVariable NewURL """$UserInput$"""]' + act('SaveURL()'), **{**inp, 'FontSize': 9})
+sec('MeasureAppleID', X=20, Y=OY + 362, W=360, H=24, DefaultValue='#AppleID#',
+    Command1='[!SetVariable NewAppleID """$UserInput$"""]' + act('SaveAppleID()'), **{**inp, 'FontSize': 9})
+sec('MeasureApplePw', X=20, Y=OY + 362, W=360, H=24, DefaultValue='', Password=1,
+    Command1='[!SetVariable NewApplePw """$UserInput$"""]' + act('SaveApplePw()'), **{**inp, 'FontSize': 9})
 
 sec('StyTxt', FontFace='Nunito', FontWeight=700, FontSize=10, FontColor='#Ink#', AntiAlias=1, DynamicVariables=1, Hidden=1)
 sec('StyScript', FontFace='Cormorant Garamond', FontWeight=700, StringStyle='Italic', FontSize=15, FontColor='#Berry#', AntiAlias=1,
@@ -754,23 +775,36 @@ txt('MeterListInfo', G, 20, 560, '#ListInfo#', W=360, H=40, ClipString=2, FontSi
 G = 'Set'
 sec('MeterSBack', Meter='String', MeterStyle='StyTxt', X=20, Y=OY + 72, FontSize=9, FontWeight=800, FontColor='#Berry#', Text='#T_Back#',
     SolidColor='0,0,0,1', LeftMouseUpAction=act("Show('add')"), Group=G)
-script('MeterSL1', 20, 94, '#T_Connect#', G)
-txt('MeterSInfo', G, 20, 122, '#T_ConnectInfo#',
-    W=360, H=30, ClipString=2, FontSize=8.5, FontColor='#Mute#')
+# Google or Apple: the two pills switch which steps are shown (groups SetG / SetA)
+pill('BtnPG', G, 232, 94, 74, 'Google', act("SetProvider('google')"), fill='#PGF#', hover='#Pink#', color='#PGT#', h=26, size=8.5)
+pill('BtnPA', G, 312, 94, 74, 'Apple', act("SetProvider('apple')"), fill='#PAF#', hover='#Pink#', color='#PAT#', h=26, size=8.5)
+for sfx, grp in (('', 'Set | SetG'), ('A', 'Set | SetA')):
+    script(f'MeterSL1{sfx}', 20, 94, f'#T_Connect{sfx}#', grp)
+    txt(f'MeterSInfo{sfx}', grp, 20, 122, f'#T_ConnectInfo{sfx}#',
+        W=360, H=30, ClipString=2, FontSize=8.5, FontColor='#Mute#')
 steps = [
-    ('#T_Step1#', '#T_Btn1#', act('OpenCode()')),
-    ('#T_Step2#', '#T_Btn2#', act('OpenScript()')),
-    ('#T_Step3#', None, None),
-    ('#T_Step4#', '#T_Btn4#', '[!CommandMeasure MeasureURL "ExecuteBatch 1"]'),
+    ('', '#T_Step1#', '#T_Btn1#', act('OpenCode()')),
+    ('', '#T_Step2#', '#T_Btn2#', act('OpenScript()')),
+    ('', '#T_Step3#', None, None),
+    ('', '#T_Step4#', '#T_Btn4#', '[!CommandMeasure MeasureURL "ExecuteBatch 1"]'),
+    ('A', '#T_Step1A#', '#T_Btn1A#', act('OpenApple()')),
+    ('A', '#T_Step2A#', '#T_Btn2A#', '[!CommandMeasure MeasureAppleID "ExecuteBatch 1"]'),
+    ('A', '#T_Step3A#', '#T_Btn3A#', '[!CommandMeasure MeasureApplePw "ExecuteBatch 1"]'),
 ]
-for i, (t, b, a) in enumerate(steps, 1):
+num = {'': 0, 'A': 0}
+for sfx, t, b, a in steps:
+    num[sfx] += 1
+    i = num[sfx]
+    grp = 'Set | SetA' if sfx else 'Set | SetG'
     y = 160 + 48 * (i - 1)
-    sec(f'MeterStep{i}N', Meter='Shape', X=20, Y=OY + y, Shape='Ellipse 11,11,10 | Fill Color #Pink# | StrokeWidth 0',
-        DynamicVariables=1, Group=G, Hidden=1)
-    txt(f'MeterStep{i}NT', G, 31, y + 11, str(i), StringAlign='CenterCenter', FontSize=8.5, FontWeight=900, FontColor='#HeadInk#')
-    txt(f'MeterStep{i}', G, 48, y + 1, t, W=230 if b else 336, H=40, ClipString=2, FontSize=8.5)
+    sec(f'MeterStep{i}{sfx}N', Meter='Shape', X=20, Y=OY + y, Shape='Ellipse 11,11,10 | Fill Color #Pink# | StrokeWidth 0',
+        DynamicVariables=1, Group=grp, Hidden=1)
+    txt(f'MeterStep{i}{sfx}NT', grp, 31, y + 11, str(i), StringAlign='CenterCenter', FontSize=8.5, FontWeight=900, FontColor='#HeadInk#')
+    txt(f'MeterStep{i}{sfx}', grp, 48, y + 1, t, W=230 if b else 336, H=40, ClipString=2, FontSize=8.5)
     if b:
-        pill(f'BtnStep{i}', G, 286, y - 2, 100, b, a, fill='#Pink2#', hover='#Berry#', color='255,255,255')
+        pill(f'BtnStep{i}{sfx}', grp, 286, y - 2, 100, b, a, fill='#Pink2#', hover='#Berry#', color='255,255,255')
+# Apple: a note in place of a 4th step
+txt('MeterStep4ANote', 'Set | SetA', 20, 306, '#T_Step4A#', W=360, H=40, ClipString=2, FontSize=8.5, FontColor='#Mute#')
 txt('MeterConn', G, 20, 356, '#ConnInfo#', W=360, H=34, ClipString=2, FontSize=8.5, FontWeight=800, FontColor='#ConnCol#')
 pill('BtnTest', G, 20, 396, 120, '#T_Test#', act('Test()'), fill='#Soft#', hover='#Pink#', color='#Berry#')
 pill('BtnUnlink', G, 148, 396, 120, '#T_Unlink#', act('Unlink()'), fill='#Soft#', hover='#Pink#', color='#Berry#')

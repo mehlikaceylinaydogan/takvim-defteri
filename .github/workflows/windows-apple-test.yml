@@ -1,0 +1,26 @@
+name: Apple Takvim testi
+on:
+  push:
+    paths: ['tools/Apple.ps1', 'tools/Takvim.lua', 'tools/test/**', '.github/workflows/windows-apple-test.yml']
+  workflow_dispatch:
+jobs:
+  windows-powershell:
+    # Apple.ps1, Windows'un kendi PowerShell 5.1'i ile, yerel bir CalDAV sunucusuna karsi
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install radicale
+      - name: Apple.ps1 (baglan, liste, ekle, sil, kaldir)
+        shell: powershell
+        run: .\tools\test\apple_test.ps1
+  lua:
+    # Takvim.lua, Rainmeter'in Lua 5.1'i ile, taklit bir SKIN uzerinde
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1
+      - run: luac5.1 -p tools/Takvim.lua
+      - run: lua5.1 tools/test/lua_test.lua tools/Takvim.lua
