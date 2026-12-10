@@ -90,6 +90,8 @@ STR = {
     'ConnTested': ('Bağlantı tamam ✓', 'Connection works ✓'),
     'NoCode': ('Kod dosyası bulunamadı.', 'Code file not found.'),
     'NoWrite': ('Kod dosyası yazılamadı.', 'Could not write the code file.'),
+    'CodeKey': ('Anahtarın kopyalandı: kodda ANAHTAR_BURAYA yazan yere Ctrl+V ile yapıştır.',
+                'Your key is copied: paste it over ANAHTAR_BURAYA in the code with Ctrl+V.'),
     'BadURL': ('Bu bağlantı olmadı. script.google.com ile başlayıp /exec ile biten bağlantıyı yapıştır.',
                'That link will not work. Paste the one that starts with script.google.com and ends with /exec.'),
     'NeedURL': ('Önce 4. adımdaki bağlantıyı yapıştır.', 'First paste the link from step 4.'),

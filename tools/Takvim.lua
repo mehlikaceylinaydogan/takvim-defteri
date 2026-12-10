@@ -48,6 +48,79 @@ PALETTES = {
 }
 
 local function V(name) return SKIN:GetVariable(name) or '' end
+
+-- ---------- files on any Windows user name ----------
+-- Lua's io.open gets the path as UTF-8, but Windows reads it in the old ANSI code page,
+-- so with a user name like "Çağla" or "Gülşen" nothing could be saved and the colour
+-- never changed. Try the path in the Turkish and Western code pages too, and if that
+-- still fails keep the small data files in Variables.inc with Rainmeter's own writer,
+-- which handles every path.
+local rawOpen = io.open
+local TR = {[0x11E] = 0xD0, [0x11F] = 0xF0, [0x130] = 0xDD, [0x131] = 0xFD, [0x15E] = 0xDE, [0x15F] = 0xFE}
+local function toCp(s, turkish)
+  local out, i = {}, 1
+  while i <= #s do
+    local c = s:byte(i)
+    local cp, n
+    if c < 0x80 then cp, n = c, 1
+    elseif c >= 0xC2 and c < 0xE0 and i < #s then cp, n = (c - 0xC0) * 64 + (s:byte(i + 1) - 0x80), 2
+    else return nil end
+    if cp < 0x80 or (cp >= 0xA0 and cp <= 0xFF and not (turkish and (cp == 0xD0 or cp == 0xDD or cp == 0xDE or cp == 0xF0 or cp == 0xFD or cp == 0xFE))) then
+      out[#out + 1] = string.char(cp)
+    elseif turkish and TR[cp] then
+      out[#out + 1] = string.char(TR[cp])
+    else
+      return nil
+    end
+    i = i + n
+  end
+  return table.concat(out)
+end
+-- only these small files may fall back into Variables.inc (never logs)
+local KV_FILES = {'%-etkinlikler%.txt$', '%-tema%.txt$'}
+local function kvKey(path) return 'KV_' .. ((path:match('[^\\/]+$') or path):gsub('[^%w]', '_')) end
+local function kvEnc(t) return (t:gsub('[%%#%[%]"\r\n]', function(ch) return string.format('%%%02X', ch:byte()) end)) end
+local function kvDec(t) return (t:gsub('%%(%x%x)', function(h) return string.char(tonumber(h, 16)) end)) end
+function io.open(path, mode)
+  mode = mode or 'r'
+  local f = rawOpen(path, mode)
+  if f then return f end
+  if path:find('[\128-\255]') then
+    for _, turkish in ipairs({true, false}) do
+      local p = toCp(path, turkish)
+      if p then
+        f = rawOpen(p, mode)
+        if f then return f end
+      end
+    end
+  end
+  local keep = false
+  for _, pat in ipairs(KV_FILES) do if path:find(pat) then keep = true end end
+  if not keep then return nil end
+  local key = kvKey(path)
+  local m = mode:sub(1, 1)
+  if m == 'w' then
+    local buf = {}
+    return {
+      write = function(self, ...) for _, x in ipairs({...}) do buf[#buf + 1] = tostring(x) end end,
+      close = function()
+        local v = kvEnc((table.concat(buf):gsub('^\239\187\191', '')))
+        SKIN:Bang('!SetVariable', key, v)
+        SKIN:Bang('!WriteKeyValue', 'Variables', key, v, SKIN:GetVariable('@') .. 'Variables.inc')
+      end,
+    }
+  end
+  if m ~= 'r' then return nil end
+  local v = SKIN:GetVariable(key) or ''
+  if v == '' then return nil end
+  local text = kvDec(v)
+  local it = (text:sub(-1) == '\n' and text or (text .. '\n')):gmatch('(.-)\n')
+  return {
+    lines = function() return it end,
+    read = function(self, how) if how == '*a' then return text end return it() end,
+    close = function() end,
+  }
+end
 local function set(k, v) SKIN:Bang('!SetVariable', k, v) end
 local function L(k) return SKIN:GetVariable('T_' .. k) or k end
 local function fmt(f, t) return (L(f):gsub('{(%a)}', function(c) return t[c] or '' end)) end
@@ -154,11 +227,11 @@ function themePath() return V('SETTINGSPATH') .. V('Sk') .. '-tema.txt' end
 function writeTheme(name)
   local p = PALETTES[name]
   if not p then return false end
-  local f = io.open(V('@') .. 'Tema.inc', 'w')
-  if not f then return false end
-  f:write('[Variables]\nTheme=' .. name .. '\nImgSfx=' .. (name == 'pembe' and '' or ('-' .. name)) .. '\n')
-  for _, k in ipairs(PALETTE_KEYS) do f:write(k .. '=' .. p[k] .. '\n') end
-  f:close()
+  -- Rainmeter's own bang, not io.open: it writes on every Windows user name
+  local inc = V('@') .. 'Tema.inc'
+  SKIN:Bang('!WriteKeyValue', 'Variables', 'Theme', name, inc)
+  SKIN:Bang('!WriteKeyValue', 'Variables', 'ImgSfx', name == 'pembe' and '' or ('-' .. name), inc)
+  for _, k in ipairs(PALETTE_KEYS) do SKIN:Bang('!WriteKeyValue', 'Variables', k, p[k], inc) end
   return true
 end
 
@@ -665,15 +738,23 @@ function ListFail()
 end
 
 -- ---------- settings ----------
+-- when Lua cannot reach the files (a user name Windows' code page has no letters for),
+-- open the code as it is and put the key on the clipboard to paste over ANAHTAR_BURAYA
+local function openCodeByHand()
+  SKIN:Bang('!SetClip', V('Key'))
+  SKIN:Bang('["notepad.exe" "' .. V('@') .. 'GoogleKodu.txt"]')
+  status = L('CodeKey')
+  Draw()
+end
 function OpenCode()
   local f = io.open(V('@') .. 'GoogleKodu.txt', 'rb')
-  if not f then status = L('NoCode'); Draw(); return end
+  if not f then openCodeByHand(); return end
   local s = f:read('*a')
   f:close()
   s = s:gsub('ANAHTAR_BURAYA', V('Key'))
   local p = V('SETTINGSPATH') .. V('Sk') .. '-GoogleKodu.txt'
   local o = io.open(p, 'wb')
-  if not o then status = L('NoWrite'); Draw(); return end
+  if not o then openCodeByHand(); return end
   o:write(s)
   o:close()
   SKIN:Bang('["notepad.exe" "' .. p .. '"]')

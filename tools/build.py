@@ -23,7 +23,9 @@ def w16(path, text):
     open(path, 'w', encoding='utf-16', newline='').write(text.replace('\r\n', '\n').replace('\n', '\r\n'))
 
 w16(f'{base}/{R}/Variables.inc',
-    "[Variables]\n; Google bağlantın ve anahtarın burada durur (kimseyle paylaşma)\nScriptURL=\nKey=\nBob=1\nLang=tr\nStartView=\n")
+    "[Variables]\n; Google bağlantın ve anahtarın burada durur (kimseyle paylaşma)\nScriptURL=\nKey=\nBob=1\nLang=tr\nStartView=\n"
+    # ç/ğ/ş gibi harfli Windows kullanıcı adlarında Lua dosya açamazsa kayıtlar burada durur, güncellemede korunur
+    + ''.join(f'KV_{SK}_{k}_txt=\n' for k in ('etkinlikler', 'tema')))
 lua = open(f'{HERE}/Takvim.lua', encoding='utf-8').read()
 w16(f'{base}/{R}/Takvim.lua', lua)
 shutil.copy(f'{HERE}/GoogleKodu.txt', f'{base}/{R}/GoogleKodu.txt')
