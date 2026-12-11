@@ -37,15 +37,9 @@ CATS = {
   {k = 'diger',   isaret = '⭐'},
 }
 
-PALETTE_KEYS = {'Ink','HeadInk','Pink','Pink2','Berry','Red','Mute','Line','Soft','Paper'}
 THEMES = {'pembe','mavi','yesil','sari','lila'}
-PALETTES = {
-  pembe = {Ink='90,42,62', HeadInk='58,16,39', Pink='247,198,217', Pink2='229,143,177', Berry='185,85,127', Red='194,24,91', Mute='160,113,134', Line='246,220,231', Soft='255,241,246', Paper='255,250,252'},
-  mavi = {Ink='40,58,88', HeadInk='22,38,66', Pink='196,220,245', Pink2='140,182,228', Berry='74,120,178', Red='200,62,82', Mute='112,132,160', Line='220,232,246', Soft='239,246,255', Paper='250,252,255'},
-  yesil = {Ink='44,72,52', HeadInk='24,48,32', Pink='200,232,208', Pink2='142,198,158', Berry='74,140,96', Red='196,72,72', Mute='112,144,120', Line='222,240,226', Soft='240,250,242', Paper='250,254,251'},
-  sari = {Ink='84,66,28', HeadInk='60,44,10', Pink='250,230,170', Pink2='236,200,110', Berry='176,132,30', Red='200,72,48', Mute='150,130,90', Line='246,236,206', Soft='255,250,232', Paper='255,253,246'},
-  lila = {Ink='70,48,92', HeadInk='46,26,68', Pink='224,208,244', Pink2='184,156,224', Berry='128,92,180', Red='196,40,110', Mute='136,118,160', Line='236,228,248', Soft='247,242,255', Paper='252,250,255'},
-}
+-- Tasarim (pastel / sade) x mod (acik / koyu) x renk: build.py bu tabloyu tools/tema.py'den doldurur
+-- @PALETTES@
 
 local function V(name) return SKIN:GetVariable(name) or '' end
 
@@ -251,23 +245,42 @@ end
 
 -- ---------- start ----------
 function themePath() return V('SETTINGSPATH') .. V('Sk') .. '-tema.txt' end
-function writeTheme(name)
-  local p = PALETTES[name]
+-- tema dosyasi: "renk|tasarim|mod" (eski kurulumlarda yalnizca "renk")
+local function cur()
+  local st = V('Style'); if st ~= 'sade' then st = 'pastel' end
+  local md = V('Mode'); if md ~= 'koyu' then md = 'acik' end
+  local th = V('Theme'); if th == '' then th = 'pembe' end
+  return th, st, md
+end
+function writeTheme(th, st, md)
+  local p = PALETTES[st .. '/' .. md .. '/' .. th]
   if not p then return false end
   -- Rainmeter's own bang, not io.open: it writes on every Windows user name
   local inc = V('@') .. 'Tema.inc'
-  SKIN:Bang('!WriteKeyValue', 'Variables', 'Theme', name, inc)
-  SKIN:Bang('!WriteKeyValue', 'Variables', 'ImgSfx', name == 'pembe' and '' or ('-' .. name), inc)
-  for _, k in ipairs(PALETTE_KEYS) do SKIN:Bang('!WriteKeyValue', 'Variables', k, p[k], inc) end
+  for k, v in pairs(p) do SKIN:Bang('!WriteKeyValue', 'Variables', k, v, inc) end
   return true
+end
+local function applyTheme(th, st, md)
+  local f = io.open(themePath(), 'w')
+  if f then f:write(th .. '|' .. st .. '|' .. md .. '\n'); f:close() end
+  SKIN:Bang('!WriteKeyValue', 'Variables', 'StartView', 'set', V('@') .. 'Variables.inc')
+  if writeTheme(th, st, md) then SKIN:Bang('!Refresh') end
 end
 
 function SetTheme(i)
-  local name = THEMES[i]
-  if not name or name == V('Theme') then return end
-  local f = io.open(themePath(), 'w')
-  if f then f:write(name .. '\n'); f:close() end
-  if writeTheme(name) then SKIN:Bang('!Refresh') end
+  local th, st, md = cur()
+  if not THEMES[i] or THEMES[i] == th then return end
+  applyTheme(THEMES[i], st, md)
+end
+
+function SetStyle(v)
+  local th, st, md = cur()
+  if v ~= st then applyTheme(th, v, md) end
+end
+
+function SetMode(v)
+  local th, st, md = cur()
+  if v ~= md then applyTheme(th, st, v) end
 end
 
 function Initialize()
@@ -276,7 +289,12 @@ function Initialize()
   if f then
     local want = (f:read('*l') or ''):gsub('^\239\187\191', ''):gsub('%s', '')
     f:close()
-    if PALETTES[want] and want ~= V('Theme') and writeTheme(want) then
+    local th, st, md = want:match('^(%a+)|?(%a*)|?(%a*)$')
+    local cth, cst, cmd = cur()
+    th = th or cth
+    st = (st == 'sade') and 'sade' or 'pastel'
+    md = (md == 'koyu') and 'koyu' or 'acik'
+    if PALETTES[st .. '/' .. md .. '/' .. th] and (th ~= cth or st ~= cst or md ~= cmd) and writeTheme(th, st, md) then
       SKIN:Bang('!Refresh')
       return
     end
@@ -344,6 +362,8 @@ function Show(v)
   for _, g in ipairs({'Panel', 'Add', 'Set'}) do
     SKIN:Bang(vis[v][g] and '!ShowMeterGroup' or '!HideMeterGroup', g)
   end
+  set('PanelH', v == 'set' and '716' or '640')
+  if V('IconHide') == '1' then SKIN:Bang('!HideMeter', 'MeterHeadIcon') end
   if v == 'set' then
     status = ''
     SKIN:Bang('!HideMeterGroup', apple() and 'SetG' or 'SetA')
@@ -375,9 +395,9 @@ function Draw()
   -- categories
   for i, c in ipairs(CATS) do
     if i == cat then
-      set('Ch' .. i .. 'F', V('Cat' .. i .. 'Col')); set('Ch' .. i .. 'T', '255,255,255'); set('Ch' .. i .. 'D', '255,255,255')
+      set('Ch' .. i .. 'F', V('Cat' .. i .. 'Col')); set('Ch' .. i .. 'T', V('OnAcc')); set('Ch' .. i .. 'D', V('OnAcc'))
     else
-      set('Ch' .. i .. 'F', '255,255,255'); set('Ch' .. i .. 'T', V('Ink')); set('Ch' .. i .. 'D', V('Cat' .. i .. 'Col'))
+      set('Ch' .. i .. 'F', V('Card')); set('Ch' .. i .. 'T', V('Ink')); set('Ch' .. i .. 'D', V('Cat' .. i .. 'Col'))
     end
   end
   -- which categories fall on which day: events remembered here plus the upcoming list from Google
@@ -407,7 +427,7 @@ function Draw()
       set('D' .. i .. 'T', tostring(d))
       set('D' .. i .. 'A', isSel and '255' or '1')
       set('D' .. i .. 'R', (isToday and not isSel) and '255' or '0')
-      if isSel then set('D' .. i .. 'C', '255,255,255')
+      if isSel then set('D' .. i .. 'C', V('OnAcc'))
       elseif isToday then set('D' .. i .. 'C', V('Red'))
       elseif noon(vy, vm, d) < today then set('D' .. i .. 'C', V('Mute'))
       else set('D' .. i .. 'C', V('Ink')) end
@@ -437,7 +457,7 @@ function Draw()
   if c.k == 'dogum' then
     set('TimeShow', L('AllDay')); set('AllF', V('Pink')); set('RepInfo', L('RepYear'))
   elseif timeStr ~= '' then
-    set('TimeShow', timeStr); set('AllF', '255,255,255'); set('RepInfo', L('OneHour'))
+    set('TimeShow', timeStr); set('AllF', V('Card')); set('RepInfo', L('OneHour'))
   else
     set('TimeShow', L('AddTime')); set('AllF', V('Pink')); set('RepInfo', '')
   end
@@ -447,11 +467,11 @@ function Draw()
   ph, pm = tonumber(ph), tonumber(pm)
   for h = 0, 23 do
     local on = (h == ph)
-    set('PH' .. h .. 'B', on and V('Pink2') or '0,0,0,1'); set('PH' .. h .. 'C', on and '255,255,255' or V('Ink'))
+    set('PH' .. h .. 'B', on and V('Pink2') or '0,0,0,1'); set('PH' .. h .. 'C', on and V('OnAcc') or V('Ink'))
   end
   for j = 0, 11 do
     local on = (pm == 5 * j)
-    set('PM' .. j .. 'B', on and V('Pink2') or '0,0,0,1'); set('PM' .. j .. 'C', on and '255,255,255' or V('Ink'))
+    set('PM' .. j .. 'B', on and V('Pink2') or '0,0,0,1'); set('PM' .. j .. 'C', on and V('OnAcc') or V('Ink'))
   end
   SKIN:Bang((pickOpen and view == 'add') and '!ShowMeterGroup' or '!HideMeterGroup', 'Pick')
   local w = os.date('*t', noon(sy, sm, sd)).wday
@@ -530,8 +550,13 @@ function Draw()
   set('BobTxt', V('Bob') == '1' and L('On') or L('Off'))
   -- Google / Apple switch
   local a = apple()
-  set('PGF', a and '255,255,255,140' or V('Pink2')); set('PGT', a and V('HeadInk') or '255,255,255')
-  set('PAF', a and V('Pink2') or '255,255,255,140'); set('PAT', a and '255,255,255' or V('HeadInk'))
+  set('PGF', a and V('PillF') or V('Pink2')); set('PGT', a and V('HeadInk') or V('OnAcc'))
+  set('PAF', a and V('Pink2') or V('PillF')); set('PAT', a and V('OnAcc') or V('HeadInk'))
+  local sade, koyu = V('Style') == 'sade', V('Mode') == 'koyu'
+  set('StPF', sade and V('Soft') or V('Pink2')); set('StPT', sade and V('Berry') or V('OnAcc'))
+  set('StSF', sade and V('Pink2') or V('Soft')); set('StST', sade and V('OnAcc') or V('Berry'))
+  set('MdAF', koyu and V('Soft') or V('Pink2')); set('MdAT', koyu and V('Berry') or V('OnAcc'))
+  set('MdKF', koyu and V('Pink2') or V('Soft')); set('MdKT', koyu and V('OnAcc') or V('Berry'))
   SKIN:Bang('!UpdateMeter', '*')
   SKIN:Bang('!Redraw')
 end

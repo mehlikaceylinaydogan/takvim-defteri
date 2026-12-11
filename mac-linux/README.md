@@ -8,6 +8,7 @@ Windows'taki Takvim Defteri'nin Mac ve Linux sürümü. Ek bir widget programı 
 - Simgeye tıkla: defter paneli açılır. Yaz, kategori ve günü seç, **Takvime ekle**.
 - Google'a bağlama, 5 kategori, doğum günü tekrarı, yaklaşan etkinlikler, silme, 5 pastel renk: hepsi Windows sürümündeki gibi.
 - Simgeyi ya da açık panelin başlığını tutup sürükleyerek taşırsın; yeri hatırlanır.
+- İki tasarım: **Pastel** (süslü, el yazısı başlıklı) ya da **Sade** (antrasit zemin, tek canlı vurgu rengi). İkisinde de **Açık / Koyu** mod. Ayarlardan seçilir; notların ve ayarların aynen kalır.
 
 ## 🍎 Mac'e kurulum (2 dakika)
 
