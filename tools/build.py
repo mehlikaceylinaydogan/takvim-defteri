@@ -12,6 +12,7 @@ NAME = os.environ.get('NAME', 'Takvim Defteri')
 import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dil import inc, STR
 import tema
+from rozet import rozet
 from PIL import ImageFont
 SK = NAME.replace(' ', '')
 base = f'{out}/{SK}'
@@ -104,6 +105,10 @@ for st in tema.STYLES:
     for md in tema.MODES:
         for th in THEMES:
             icon(st, md, th).save(f'{base}/{R}/Images/takvim{tema.img_sfx(st, md, th)}.png')
+            if st == 'sade':  # baslik rozeti (Grafit)
+                bas = Image.new('RGBA', (28, 30), (0, 0, 0, 0))
+                bas.alpha_composite(rozet('takvim', tema.TONE['sade', md][th][0], 28), (0, 1))
+                bas.save(f'{base}/{R}/Images/bas{tema.img_sfx(st, md, th)}.png')
 
 # ---------- ini ----------
 S = []
@@ -112,11 +117,11 @@ def sec(name, **kv):
 
 OY = 70  # panel starts below the mini calendar
 
-def pill(name, group, x, y, w, text, action, fill='#PillF#', hover='#PillH#', color='#HeadInk#', h=28, size=9):
-    sec(name + 'Bg', Meter='Shape', X=x, Y=y + OY, Shape=f'Rectangle 0.5,0.5,{w},{h},(Min(#PillR#,{h // 2})) | Fill Color {fill} | Stroke Color #PillS# | StrokeWidth 1',
-        MouseOverAction=f'[!SetOption {name}Bg Shape "Rectangle 0.5,0.5,{w},{h},(Min(#PillR#,{h // 2})) | Fill Color {hover} | Stroke Color #PillS# | StrokeWidth 1"][!UpdateMeter {name}Bg][!Redraw]',
+def pill(name, group, x, y, w, text, action, fill='#PillF#', hover='#PillH#', color='#HeadInk#', h=28, size=9, stroke='#BodyS#'):
+    sec(name + 'Bg', Meter='Shape', X=x, Y=y + OY, Shape=f'Rectangle 0.5,0.5,{w},{h},(Min(#PillR#,{h // 2})) | Fill Color {fill} | Stroke Color {stroke} | StrokeWidth 1',
+        MouseOverAction=f'[!SetOption {name}Bg Shape "Rectangle 0.5,0.5,{w},{h},(Min(#PillR#,{h // 2})) | Fill Color {hover} | Stroke Color {stroke} | StrokeWidth 1"][!UpdateMeter {name}Bg][!Redraw]',
         # #*Var*# keeps a changing fill (the Google / Apple switch) as a variable after the mouse leaves
-        MouseLeaveAction=f'[!SetOption {name}Bg Shape "Rectangle 0.5,0.5,{w},{h},(Min(#PillR#,{h // 2})) | Fill Color {fill} | Stroke Color #PillS# | StrokeWidth 1"][!UpdateMeter {name}Bg][!Redraw]'.replace('#PGF#', '#*PGF*#').replace('#PAF#', '#*PAF*#'),
+        MouseLeaveAction=f'[!SetOption {name}Bg Shape "Rectangle 0.5,0.5,{w},{h},(Min(#PillR#,{h // 2})) | Fill Color {fill} | Stroke Color {stroke} | StrokeWidth 1"][!UpdateMeter {name}Bg][!Redraw]'.replace('#PGF#', '#*PGF*#').replace('#PAF#', '#*PAF*#'),
         LeftMouseUpAction=action, DynamicVariables=1, Group=group, Hidden=1)
     sec(name, Meter='String', MeterStyle='StyTxt', X=x + w // 2, Y=y + OY + h // 2, StringAlign='CenterCenter', FontWeight='#W8#', FontSize=size,
         FontColor=color, Text=text, Group=group)
@@ -628,7 +633,7 @@ ConnCol=160,113,134
 BobTxt=Açık
 """
 for i, (n, w, col) in enumerate(CATS, 1):
-    head += f'Cat{i}Col={col}\nCh{i}F=255,255,255\nCh{i}T=90,42,62\nCh{i}D={col}\n'
+    head += f'Ch{i}F=255,255,255\nCh{i}T=90,42,62\nCh{i}D={col}\n'
 for i in range(1, 43):
     head += f'D{i}T=\nD{i}C=90,42,62\nD{i}A=1\nD{i}R=0\n'
 for i in range(1, 5):
@@ -684,15 +689,15 @@ shp = {'Shape': f'Rectangle 1.5,{OY + 1.5},397,(#PanelH#-3),#PanelR# | Fill Colo
        'Shape2': f'Rectangle 2,{OY + 2},396,58,#HeadR# | Fill Color #HeadBg# | StrokeWidth 0',
        'Shape3': f'Rectangle 2,{OY + 30},396,30 | Fill Color #HeadBg# | StrokeWidth 0',
        # sade: dalgali kenar yerine ince cizgi
-       'Shape4': f'Line 2,{OY + 60},398,{OY + 60} | Stroke Color #Line#,(255-#ScA#) | StrokeWidth 1'}
+       'Shape4': f'Line 2,{OY + 60},398,{OY + 60} | Stroke Color #HeadLine#,(255-#ScA#) | StrokeWidth 1'}
 for n in range(29):
     shp[f'Shape{n + 5}'] = f'Ellipse {7 + n * 14},{OY + 60},7,6 | Fill Color #Pink#,#ScA# | StrokeWidth 0'
 sec('MeterBg', Meter='Shape', X=0, Y=0, DynamicVariables=1, Group='Panel', Hidden=1, **shp)
-sec('MeterHeadIcon', Meter='Image', ImageName='#@#Images\\takvim#ImgSfx#.png', X=14, Y=OY + 13, W=28, H=30, AntiAlias=1,
+sec('MeterHeadIcon', Meter='Image', ImageName='#@#Images\\#HeadImg#.png', X=14, Y=OY + 13, W=28, H=30, AntiAlias=1,
     DynamicVariables=1, Group='Panel', Hidden=1)
-sec('MeterTitle', Meter='String', MeterStyle='StyScript', X='#TitleX#', Y=OY + 31, StringAlign='LeftCenter', FontSize='(19*#HScale#)', FontColor='#HeadInk#', Text='#T_Title#', Group='Panel')
-pill('BtnSet', 'Panel', 254, 16, 66, '#T_Settings#', act("Show('set')"))
-pill('BtnClose', 'Panel', 326, 16, 62, '#T_Minimize#', act("Show('mini')"))
+sec('MeterTitle', Meter='String', MeterStyle='StyScript', X='#TitleX#', Y=OY + 31, StringAlign='LeftCenter', FontSize='(19*#HScale#)', FontColor='#HeadFg#', Text='#T_Title#', Group='Panel')
+pill('BtnSet', 'Panel', 254, 16, 66, '#T_Settings#', act("Show('set')"), color='#HeadFg#', stroke='#PillS#')
+pill('BtnClose', 'Panel', 326, 16, 62, '#T_Minimize#', act("Show('mini')"), color='#HeadFg#', stroke='#PillS#')
 
 # ---------- ADD ----------
 G = 'Add'
@@ -836,7 +841,7 @@ txt('MeterBobL', G, 20, 628, '#T_Bob#', StringAlign='LeftCenter', FontSize=9.5)
 pill('BtnBob', G, 150, 614, 70, '#BobTxt#', act('ToggleBob()'), fill='#Soft#', hover='#Pink#', color='#Berry#')
 txt('MeterLangL', G, 20, 666, '#T_Language#', StringAlign='LeftCenter', FontSize=9.5)
 pill('BtnLang', G, 150, 652, 90, '#T_LangName#', act('ToggleLang()'), fill='#Soft#', hover='#Pink#', color='#Berry#')
-txt('MeterTip', G, 20, 692, '#T_Tip#', W=360, ClipString=1, FontSize=8, FontColor='#Mute#')
+txt('MeterTip', G, 20, 692, '#T_Tip#', W=360, ClipString=1, FontSize=8, FontColor='#Mute#', FontFace='#FontMono#', StringCase='#Case#')
 
 ini = '\n'.join(S)
 w16(f'{base}/{SK}.ini', ini)

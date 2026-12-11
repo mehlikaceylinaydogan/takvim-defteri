@@ -3,7 +3,10 @@
 -- Kullanim: lua5.1 tools/test/lua_test.lua tools/Takvim.lua
 local dir = os.tmpname(); os.remove(dir); os.execute('mkdir -p ' .. dir)
 local vars = {['@'] = dir .. '/res/', SETTINGSPATH = dir .. '/', Sk = 'TakvimDefteri', Key = 'anahtar', Theme = 'pembe',
-  Saglayici = 'google', ScriptURL = '', Bob = '1', Lang = 'tr', AppleID = '', AppleBagli = '', AppleAd = ''}
+  Saglayici = 'google', ScriptURL = '', Bob = '1', Lang = 'tr', AppleID = '', AppleBagli = '', AppleAd = '',
+  -- Tema.inc'den gelen renkler (pastel, acik)
+  OnAcc = '255,255,255', Card = '255,255,255', PillF = '255,255,255,140', Style = 'pastel', Mode = 'acik',
+  Cat1Col = '236,150,143', Cat2Col = '176,104,196', Cat3Col = '84,178,232', Cat4Col = '96,196,150', Cat5Col = '242,196,72'}
 local bangs, outputs = {}, {}
 SKIN = {
   -- language strings come back as their own names (T_ConnOkA -> ConnOkA)

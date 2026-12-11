@@ -23,6 +23,7 @@
 html,body{margin:0;height:100%;scrollbar-width:none}body::-webkit-scrollbar{display:none}
 body{background:var(--desk);color:var(--ink);font:15px/1.5 Nunito,"Segoe UI",system-ui,sans-serif;overflow:hidden}
 html.widget,body.widget{background:transparent!important;color-scheme:normal}
+html.widget[data-theme=dark],html.widget[data-theme=dark] body{color-scheme:dark}html.widget[data-theme=light],html.widget[data-theme=light] body{color-scheme:light}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--pink2);outline-offset:2px}
@@ -120,6 +121,39 @@ pre.code{max-height:160px;overflow:auto;background:var(--soft);border-radius:12p
 .toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:14px;display:none;gap:10px;align-items:center;z-index:9;max-width:calc(100% - 24px);font-size:14px;font-weight:700}
 .toast.show{display:flex}
 .toast a,.toast button{flex:none;border:0;background:var(--pink);color:#3a1027;border-radius:10px;padding:4px 10px;font-weight:800;text-decoration:none;white-space:nowrap}
+
+/* ---- Tasarim: Sade (sakin renkler, duz baslik, el yazisi ve suslu simge yok) ---- */
+:root[data-style=sade]{--bg:light-dark(#f2f2ef,#141518);--ink:light-dark(#1d1f23,#e7e6e1);--mute:light-dark(#74777e,#7d8189);--line:light-dark(#e2e2dd,#2b2e34);--soft:light-dark(#ebebe7,#23262b);--pink:light-dark(#ebebe7,#23262b);--hbg:light-dark(#18191c,#141518);--hfg:light-dark(#f4f3ee,#f4f3ee);--hline:light-dark(#18191c,#2b2e34);--red:light-dark(#d6382b,#ff6b5e);--desk:light-dark(#ebebe7,#23262b);--card:light-dark(#ffffff,#1c1e22);--onacc:#141518;--script:"Space Grotesk",Inter,"Segoe UI",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+:root[data-style=sade][data-tone=pembe]{--pink2:#c6ef4e;--berry:light-dark(#4d6b00,#c6ef4e);--hic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23c6ef4e%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%274%27%20y%3D%275.5%27%20width%3D%2716%27%20height%3D%2714.5%27%20rx%3D%272.5%27/%3E%3Cpath%20d%3D%27M4%2010h16M8.5%203.5v4M15.5%203.5v4%27/%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2715%27%20r%3D%271.2%27%20fill%3D%27%23c6ef4e%27%20stroke%3D%27none%27/%3E%3C/svg%3E")}
+:root[data-style=sade][data-tone=sari]{--pink2:#f5b83d;--berry:light-dark(#8f6200,#f5b83d);--hic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23f5b83d%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%274%27%20y%3D%275.5%27%20width%3D%2716%27%20height%3D%2714.5%27%20rx%3D%272.5%27/%3E%3Cpath%20d%3D%27M4%2010h16M8.5%203.5v4M15.5%203.5v4%27/%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2715%27%20r%3D%271.2%27%20fill%3D%27%23f5b83d%27%20stroke%3D%27none%27/%3E%3C/svg%3E")}
+:root[data-style=sade][data-tone=mavi]{--pink2:#5ec8f2;--berry:light-dark(#00709a,#5ec8f2);--hic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%235ec8f2%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%274%27%20y%3D%275.5%27%20width%3D%2716%27%20height%3D%2714.5%27%20rx%3D%272.5%27/%3E%3Cpath%20d%3D%27M4%2010h16M8.5%203.5v4M15.5%203.5v4%27/%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2715%27%20r%3D%271.2%27%20fill%3D%27%235ec8f2%27%20stroke%3D%27none%27/%3E%3C/svg%3E")}
+:root[data-style=sade][data-tone=yesil]{--pink2:#5ee0a0;--berry:light-dark(#0d7a4a,#5ee0a0);--hic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%235ee0a0%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%274%27%20y%3D%275.5%27%20width%3D%2716%27%20height%3D%2714.5%27%20rx%3D%272.5%27/%3E%3Cpath%20d%3D%27M4%2010h16M8.5%203.5v4M15.5%203.5v4%27/%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2715%27%20r%3D%271.2%27%20fill%3D%27%235ee0a0%27%20stroke%3D%27none%27/%3E%3C/svg%3E")}
+:root[data-style=sade][data-tone=lila]{--pink2:#b49cff;--berry:light-dark(#6a4fc9,#b49cff);--hic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23b49cff%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%274%27%20y%3D%275.5%27%20width%3D%2716%27%20height%3D%2714.5%27%20rx%3D%272.5%27/%3E%3Cpath%20d%3D%27M4%2010h16M8.5%203.5v4M15.5%203.5v4%27/%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2715%27%20r%3D%271.2%27%20fill%3D%27%23b49cff%27%20stroke%3D%27none%27/%3E%3C/svg%3E")}
+:root[data-style=sade]{--c-dogum:light-dark(#e0623d,#ff8a65);--c-bulusma:light-dark(#7e5cc4,#b39ddb);--c-okul:light-dark(#2f86d6,#64b5f6);--c-randevu:light-dark(#1e9e66,#5ee0a0);--c-diger:light-dark(#c98e0a,#ffd54f)}
+[data-style=sade] body{font-family:"Space Grotesk",Inter,"Segoe UI",system-ui,sans-serif}
+[data-style=sade] .mini svg{filter:drop-shadow(0 4px 6px rgba(0,0,0,.3))}
+[data-style=sade] .mini svg rect:nth-of-type(2){fill:var(--card)!important}
+[data-style=sade] .mini svg path:first-of-type{fill:var(--pink2)!important}
+[data-style=sade] .mini svg g[opacity],[data-style=sade] .mini svg path:last-of-type{display:none}
+[data-style=sade] .mini svg #miniM{fill:var(--onacc)}[data-style=sade] .mini svg #miniD{fill:var(--ink)}
+[data-style=sade] .panel{border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.28)}
+[data-theme=dark][data-style=sade] .panel{box-shadow:0 16px 40px rgba(0,0,0,.55)}
+[data-style=sade] .ph{background:var(--hbg);color:var(--hfg);border-bottom:1px solid var(--hline);padding:12px 10px 12px 14px;gap:10px}
+[data-style=sade] .ph::after,[data-style=sade] .ph svg{display:none}
+[data-style=sade] .ph::before{content:'';width:28px;height:28px;border-radius:8px;flex:none;background:#26292e var(--hic) center/18px no-repeat}
+[data-style=sade] .ph b{font:600 19px/1 var(--script);letter-spacing:-.2px}
+[data-style=sade] .ph button{background:transparent;border:1px solid #3a3d44;border-radius:8px;height:30px;padding:0 12px;font-weight:500;font-size:12.5px;color:var(--hfg)}
+[data-style=sade] .ph button:hover{background:#26292e}
+[data-style=sade] .lbl{font:500 11px/1.2 var(--mono);letter-spacing:.5px;text-transform:uppercase;color:var(--mute)}
+[data-style=sade] .mh b{font:600 15px/1.2 var(--script);color:var(--ink)}
+[data-style=sade] .lbl .lnk{font:500 11px var(--mono)}
+[data-style=sade] .btn{border-radius:8px;font-weight:600;color:var(--onacc)}
+[data-style=sade] .chip,[data-style=sade] .tog,[data-style=sade] .sm{border-radius:8px}
+[data-style=sade] .chip.on,[data-style=sade] .tog.on,[data-style=sade] .day.sel{color:var(--onacc)}
+[data-style=sade] .day{border-radius:7px}
+[data-style=sade] .sw{border-radius:7px}
+[data-style=sade] .toast a,[data-style=sade] .toast button{color:var(--ink)}
+.seg2{display:inline-flex;gap:4px}
 </style>
 </head>
 <body>
@@ -261,7 +295,7 @@ function liste() {
 <script>
 {
 const CATS=[['dogum','Doğum günü','🎂'],['bulusma','Buluşma','☕'],['okul','Okul','📚'],['randevu','Randevu','🩺'],['diger','Diğer','⭐']];
-const TONES=[['pembe','#e58fb1'],['mavi','#7ea7dc'],['yesil','#69b98b'],['sari','#ddb040'],['lila','#a687d8']];
+const TONES=[['pembe','#e58fb1','#c6ef4e'],['mavi','#7ea7dc','#5ec8f2'],['yesil','#69b98b','#5ee0a0'],['sari','#ddb040','#f5b83d'],['lila','#a687d8','#b49cff']];
 const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 const MI=['OCA','ŞUB','MAR','NİS','MAY','HAZ','TEM','AĞU','EYL','EKİ','KAS','ARA'];
 const MS=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
@@ -293,6 +327,8 @@ try{S=JSON.parse(localStorage.getItem('td-state'))}catch(e){}
 if(!S||!Array.isArray(S.ev))S=seed();
 try{L=JSON.parse(localStorage.getItem('td-local'))||{}}catch(e){}
 L={url:'',key:'',tone:'pembe',bob:true,g:[],gAt:0,err:'',n:{},...L};
+/* gorunum: tasarim (pastel / sade), mod (acik / koyu); mod secilmediyse sistemi izler */
+if(L.style!=='sade')L.style='pastel';if(L.mode!=='koyu'&&L.mode!=='acik')L.mode=matchMedia('(prefers-color-scheme: dark)').matches?'koyu':'acik';
 if(!L.key){L.key=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');saveL()}
 let F={t:'',k:'bulusma',d:ymd(today()),s:'',timeOn:false},month=today(),view='main',isOpen=false,widget=false,busy=false,arm=null,undoSnap=null,ideaText='';
 month.setDate(1);
@@ -300,7 +336,7 @@ function saveL(){try{localStorage.setItem('td-local',JSON.stringify(L))}catch(e)
 let dbRef=null,writing=Promise.resolve(),saveT=null;
 function save(){S.upd=Date.now();try{localStorage.setItem('td-state',JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(push,700)}
 function push(){if(!dbRef)return;const body=JSON.parse(JSON.stringify(S));writing=writing.then(()=>dbRef.set(body)).catch(()=>{})}
-function applyTone(){document.documentElement.dataset.tone=L.tone;document.body.classList.toggle('nobob',!L.bob)}
+function applyTone(){const r=document.documentElement;r.dataset.tone=L.tone;r.dataset.style=L.style;r.dataset.theme=L.mode==='koyu'?'dark':'light';document.body.classList.toggle('nobob',!L.bob)}
 /* ---------- events: local + Google ---------- */
 function nextDate(e,from){
   const d=pd(e.d);if(e.k!=='dogum')return d;
@@ -379,7 +415,9 @@ function settingsHTML(){
   ${can?'':'<p class="st">Google’a doğrudan ekleme, takvim masaüstü uygulaması olarak kuruluyken çalışır (ilk denemede “tam erişim” izni ister; bağlantıyı Windows’un curl aracıyla açar). Tarayıcıda “Google Takvim’de aç” bağlantısını kullan.</p>'}
   <p class="st">Bağlantın ve anahtarın yalnızca bu bilgisayarda durur. Kimseyle paylaşma.</p>
   <hr><h3>Görünüm</h3>
-  <div class="row"><span class="st" style="width:52px">Renk</span>${TONES.map(([n,c])=>`<button class="sw${L.tone===n?' on':''}" data-tone="${n}" style="background:${c}" aria-label="${n}"></button>`).join('')}</div>
+  <div class="row"><span class="st" style="width:52px">Tasarım</span><span class="seg2"><button class="tog${L.style!=='sade'?' on':''}" data-sty="pastel">Pastel</button><button class="tog${L.style==='sade'?' on':''}" data-sty="sade">Sade</button></span></div>
+  <div class="row"><span class="st" style="width:52px">Mod</span><span class="seg2"><button class="tog${L.mode!=='koyu'?' on':''}" data-md="acik">Açık</button><button class="tog${L.mode==='koyu'?' on':''}" data-md="koyu">Koyu</button></span></div>
+  <div class="row"><span class="st" style="width:52px">Renk</span>${TONES.map(([n,c,c2])=>`<button class="sw${L.tone===n?' on':''}" data-tone="${n}" style="background:${L.style==='sade'?c2:c}" aria-label="${n}"></button>`).join('')}</div>
   <div class="row"><span class="st" style="width:52px">Sallanma</span><button class="tog${L.bob?' on':''}" id="bob">${L.bob?'Açık':'Kapalı'}</button></div>
   <div class="row">${widget?'<button class="sm" id="toWindow">Normal pencereye dön</button>':desk?.window?'<button class="sm" id="goWidget">Köşede yüzen widget yap</button>':'<span class="st">Yüzen widget masaüstü uygulamasında çalışır.</span>'}${desk?.notification?'<button class="sm" id="notifOn">Bildirimleri aç</button>':''}</div>
   </div>`;
@@ -485,6 +523,8 @@ document.addEventListener('click',async e=>{
   if(d.day){F.d=d.day;const n=pd(d.day);if(n.getMonth()!==month.getMonth())month=new Date(n.getFullYear(),n.getMonth(),1);render();return}
   if(d.del!==undefined){if(arm===d.del){arm=null;delEvent(d.del)}else{arm=d.del;render()}return}
   if(d.tone){L.tone=d.tone;saveL();applyTone();render();return}
+  if(d.sty){L.style=d.sty;saveL();applyTone();render();return}
+  if(d.md){L.mode=d.md;saveL();applyTone();render();return}
   switch(el.id){
     case 'close':setOpen(false);break;
     case 'goSet':case 'goSet2':view='settings';render();$('pb').scrollTop=0;break;
