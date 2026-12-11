@@ -1,3 +1,4 @@
+import re
 # Takvim Defteri renkleri: tasarim (pastel / sade) x mod (acik / koyu) x renk.
 # build.py bundan Tema.inc'i, Lua'daki PALETTES tablosunu ve simgeleri uretir.
 TONES = ['pembe', 'mavi', 'yesil', 'sari', 'lila']
@@ -44,6 +45,9 @@ STYLE_VARS = {
                  FrameW='1', ScA='0', IconHide='0', TitleX='50', PanelR='12', HeadR='11', CardR='10', PillR='6', TabR='6', TabR2='5',
                  TickR='7', DotR='5', BarR='3', SwR='4', BigR='5', BoxR='6'),
 }
+# Kose ve dugme sekilleri her tasarimda ayni (Pastel'deki gibi yuvarlak); Sade yalnizca renk ve yaziyi degistirir
+for _k in [k for k in STYLE_VARS['pastel'] if re.fullmatch(r'[A-Z][A-Za-z]*R2?', k) and k in STYLE_VARS['sade']]:
+    STYLE_VARS['sade'][_k] = STYLE_VARS['pastel'][_k]
 
 
 def pal(style, mode, tone):

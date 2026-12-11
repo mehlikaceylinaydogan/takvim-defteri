@@ -63,7 +63,7 @@ def icon(style, mode, theme):
     p = tema.pal(style, mode, theme)
     sade = style == 'sade'
     card = rgb(p['Card'])
-    rr = 6 if sade else 11
+    rr = 11  # her tasarimda ayni yuvarlaklik
     S = 8
     W, H = 56 * S, 60 * S
     im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
