@@ -28,7 +28,7 @@ jobs:
           function Foto($ad) {
             Start-Sleep 3
             $b = [Windows.Forms.SystemInformation]::VirtualScreen
-            $bmp = New-Object Drawing.Bitmap 480, 760
+            $bmp = New-Object Drawing.Bitmap 480, 820
             $g = [Drawing.Graphics]::FromImage($bmp)
             $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
             $bmp.Save("ekran\$ad.png"); $g.Dispose(); $bmp.Dispose()
@@ -38,7 +38,12 @@ jobs:
           & $c "Show('set')"; Foto '2-ayarlar-google'
           & $c "SetProvider('apple')"; Foto '3-ayarlar-apple'
           & $c "Show('add')"; Foto '4-ekle-apple'
-          & $rm '!SetLanguage' 'x' 2>$null
+          & $c "SetProvider('google')"; & $c "Show('add')"
+          & $c "SetMode('koyu')"; Start-Sleep 3; & $c "Show('add')"; Foto '6-pastel-koyu'
+          & $c "SetStyle('sade')"; Start-Sleep 3; & $c "Show('add')"; Foto '7-sade-koyu'
+          & $c "SetMode('acik')"; Foto '8-sade-acik-ayarlar'
+          & $c "Show('add')"; Foto '9-sade-acik'
+          & $c "SetStyle('pastel')"; Start-Sleep 3
           & $c "ToggleLang()"; Start-Sleep 4; Foto '5-ayarlar-apple-en'
           Get-ChildItem "$env:APPDATA\Rainmeter" -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Tail 40 }
       - name: Ekran goruntulerini depoya koy (docs/windows-test)

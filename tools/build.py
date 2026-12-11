@@ -5,12 +5,13 @@ import os, shutil, zipfile, struct, io
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FONTS = '/mnt/project-files/ders-defteri/github-repo/rainmeter/DersDefteri/@Resources/Fonts'
+FONTS = os.environ.get('FONTS', '/mnt/project-files/masaustu-ortak/web/fonts')
 out = '/tmp/tk/out'
 shutil.rmtree(out, ignore_errors=True)
 NAME = os.environ.get('NAME', 'Takvim Defteri')
 import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dil import inc, STR
+import tema
 from PIL import ImageFont
 SK = NAME.replace(' ', '')
 base = f'{out}/{SK}'
@@ -29,7 +30,8 @@ w16(f'{base}/{R}/Variables.inc',
     # ç/ğ/ş gibi harfli Windows kullanıcı adlarında Lua dosya açamazsa kayıtlar burada durur, güncellemede korunur
     + ''.join(f'KV_{SK}_{k}_txt=\n' for k in ('etkinlikler', 'tema')))
 lua = open(f'{HERE}/Takvim.lua', encoding='utf-8').read()
-w16(f'{base}/{R}/Takvim.lua', lua)
+assert '-- @PALETTES@' in lua
+w16(f'{base}/{R}/Takvim.lua', lua.replace('-- @PALETTES@', tema.lua_table()))
 shutil.copy(f'{HERE}/GoogleKodu.txt', f'{base}/{R}/GoogleKodu.txt')
 ps = open(f'{HERE}/Apple.ps1', encoding='utf-8').read()
 assert ps.isascii(), 'Apple.ps1 yalnizca ASCII olmali (Windows PowerShell 5.1 BOMsuz dosyayi ANSI okur)'
@@ -51,34 +53,29 @@ for lang, li in (('tr', 0), ('en', 1)):
     chips = f'T_ChFont={size}\n' + ''.join(f'T_ChW{i}={w}\nT_ChX{i}={xx}\n' for i, (w, xx) in enumerate(zip(ws, xs), 1))
     w16(f'{base}/{R}/Dil-{lang}.inc', inc(lang) + chips)
 
-PAL = {
-    'pembe': dict(Ink='90,42,62', HeadInk='58,16,39', Pink='247,198,217', Pink2='229,143,177', Berry='185,85,127', Red='194,24,91', Mute='160,113,134', Line='246,220,231', Soft='255,241,246', Paper='255,250,252'),
-    'mavi': dict(Pink='196,220,245', Pink2='140,182,228', Berry='74,120,178', HeadInk='22,38,66'),
-    'yesil': dict(Pink='200,232,208', Pink2='142,198,158', Berry='74,140,96', HeadInk='24,48,32'),
-    'sari': dict(Pink='250,230,170', Pink2='236,200,110', Berry='176,132,30', HeadInk='60,44,10'),
-    'lila': dict(Pink='224,208,244', Pink2='184,156,224', Berry='128,92,180', HeadInk='46,26,68'),
-}
-THEMES = ['pembe', 'mavi', 'yesil', 'sari', 'lila']
-p0 = PAL['pembe']
-w16(f'{base}/{R}/Tema.inc', '[Variables]\nTheme=pembe\nImgSfx=\n' + ''.join(f'{k}={v}\n' for k, v in p0.items()))
+THEMES = tema.TONES
+w16(f'{base}/{R}/Tema.inc', '[Variables]\n' + ''.join(f'{k}={v}\n' for k, v in tema.tema_vars('pastel', 'acik', 'pembe').items()))
 
 # ---------- cute calendar icon ----------
 def rgb(s): return tuple(int(x) for x in s.split(','))
-def icon(theme):
-    p = PAL[theme]
+def icon(style, mode, theme):
+    p = tema.pal(style, mode, theme)
+    sade = style == 'sade'
+    card = rgb(p['Card'])
+    rr = 6 if sade else 11
     S = 8
     W, H = 56 * S, 60 * S
     im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     sh = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(sh).rounded_rectangle((5 * S, 12 * S, 53 * S, 59 * S), 11 * S, fill=rgb(p['Berry']) + (70,))
+    ImageDraw.Draw(sh).rounded_rectangle((5 * S, 12 * S, 53 * S, 59 * S), rr * S, fill=(rgb(p['Berry']) if mode == 'acik' else (0, 0, 0)) + (70 if mode == 'acik' else 130,))
     im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(2.2 * S)))
     d = ImageDraw.Draw(im)
     body = (4 * S, 9 * S, 52 * S, 57 * S)
-    d.rounded_rectangle(body, 11 * S, fill=(255, 255, 255, 255), outline=rgb(p['Pink2']), width=int(2 * S))
+    d.rounded_rectangle(body, rr * S, fill=card + (255,), outline=rgb(p['Pink2']), width=int(2 * S))
     # header band
     band = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     bd = ImageDraw.Draw(band)
-    bd.rounded_rectangle(body, 11 * S, fill=rgb(p['Pink2']) + (255,))
+    bd.rounded_rectangle(body, rr * S, fill=rgb(p['Pink2']) + (255,))
     mask = Image.new('L', (W, H), 0)
     ImageDraw.Draw(mask).rectangle((0, 0, W, 24 * S), fill=255)
     im.paste(band, (0, 0), Image.composite(band, Image.new('RGBA', (W, H)), mask).split()[3])
@@ -86,7 +83,9 @@ def icon(theme):
     # rings
     for cx in (17, 39):
         d.rounded_rectangle(((cx - 3) * S, 3 * S, (cx + 3) * S, 15 * S), 3 * S, fill=rgb(p['Berry']))
-        d.rounded_rectangle(((cx - 1.6) * S, 4.5 * S, (cx - 0.2) * S, 11 * S), 1 * S, fill=(255, 255, 255, 150))
+        d.rounded_rectangle(((cx - 1.6) * S, 4.5 * S, (cx - 0.2) * S, 11 * S), 1 * S, fill=card + (150,))
+    if sade:
+        return im.resize((56, 60), Image.LANCZOS)
     # blush cheeks
     for cx in (12, 44):
         d.ellipse(((cx - 4) * S, 45 * S, (cx + 4) * S, 50 * S), fill=rgb(p['Pink']) + (255,))
@@ -101,9 +100,10 @@ def icon(theme):
                (sx - 1 * S, sy + 1 * S), (sx - 4 * S, sy), (sx - 1 * S, sy - 1 * S)], fill=(255, 214, 102, 255))
     return im.resize((56, 60), Image.LANCZOS)
 
-for th in THEMES:
-    sfx = '' if th == 'pembe' else '-' + th
-    icon(th).save(f'{base}/{R}/Images/takvim{sfx}.png')
+for st in tema.STYLES:
+    for md in tema.MODES:
+        for th in THEMES:
+            icon(st, md, th).save(f'{base}/{R}/Images/takvim{tema.img_sfx(st, md, th)}.png')
 
 # ---------- ini ----------
 S = []
@@ -112,20 +112,20 @@ def sec(name, **kv):
 
 OY = 70  # panel starts below the mini calendar
 
-def pill(name, group, x, y, w, text, action, fill='255,255,255,140', hover='255,255,255,255', color='#HeadInk#', h=28, size=9):
-    sec(name + 'Bg', Meter='Shape', X=x, Y=y + OY, Shape=f'Rectangle 0,0,{w},{h},{h // 2} | Fill Color {fill} | StrokeWidth 0',
-        MouseOverAction=f'[!SetOption {name}Bg Shape "Rectangle 0,0,{w},{h},{h // 2} | Fill Color {hover} | StrokeWidth 0"][!UpdateMeter {name}Bg][!Redraw]',
+def pill(name, group, x, y, w, text, action, fill='#PillF#', hover='#PillH#', color='#HeadInk#', h=28, size=9):
+    sec(name + 'Bg', Meter='Shape', X=x, Y=y + OY, Shape=f'Rectangle 0.5,0.5,{w},{h},(Min(#PillR#,{h // 2})) | Fill Color {fill} | Stroke Color #PillS# | StrokeWidth 1',
+        MouseOverAction=f'[!SetOption {name}Bg Shape "Rectangle 0.5,0.5,{w},{h},(Min(#PillR#,{h // 2})) | Fill Color {hover} | Stroke Color #PillS# | StrokeWidth 1"][!UpdateMeter {name}Bg][!Redraw]',
         # #*Var*# keeps a changing fill (the Google / Apple switch) as a variable after the mouse leaves
-        MouseLeaveAction=f'[!SetOption {name}Bg Shape "Rectangle 0,0,{w},{h},{h // 2} | Fill Color {fill} | StrokeWidth 0"][!UpdateMeter {name}Bg][!Redraw]'.replace('#PGF#', '#*PGF*#').replace('#PAF#', '#*PAF*#'),
+        MouseLeaveAction=f'[!SetOption {name}Bg Shape "Rectangle 0.5,0.5,{w},{h},(Min(#PillR#,{h // 2})) | Fill Color {fill} | Stroke Color #PillS# | StrokeWidth 1"][!UpdateMeter {name}Bg][!Redraw]'.replace('#PGF#', '#*PGF*#').replace('#PAF#', '#*PAF*#'),
         LeftMouseUpAction=action, DynamicVariables=1, Group=group, Hidden=1)
-    sec(name, Meter='String', MeterStyle='StyTxt', X=x + w // 2, Y=y + OY + h // 2, StringAlign='CenterCenter', FontWeight=800, FontSize=size,
+    sec(name, Meter='String', MeterStyle='StyTxt', X=x + w // 2, Y=y + OY + h // 2, StringAlign='CenterCenter', FontWeight='#W8#', FontSize=size,
         FontColor=color, Text=text, Group=group)
 
 def txt(name, group, x, y, text, **kv):
     sec(name, Meter='String', MeterStyle='StyTxt', X=x, Y=y + OY, Text=text, Group=group, **kv)
 
-def script(label, x, y, text, group, size=15, color='#Berry#'):
-    sec(label, Meter='String', MeterStyle='StyScript', X=x, Y=y + OY, FontSize=size, FontColor=color, Text=text, Group=group)
+def script(label, x, y, text, group, size=15, color='#HeadCol#'):
+    sec(label, Meter='String', MeterStyle='StyScript', X=x, Y=y + OY, FontSize=f'({size}*#HScale#)', FontColor=color, Text=text, Group=group)
 
 def act(f): return f'[!CommandMeasure MeasureScript "{f}"]'
 
@@ -649,7 +649,7 @@ ps = dict(Measure='Plugin', Plugin='RunCommand', Program='powershell.exe', Param
           Timeout=45000, DynamicVariables=1)
 sec('MeasureASend', FinishAction=act("SendDone('MeasureASend')"), **ps)
 sec('MeasureAList', FinishAction=act("ListDone('MeasureAList')"), **ps)
-inp = dict(Measure='Plugin', Plugin='InputText', FontFace='Nunito', FontSize=10, FontColor='#Ink#', SolidColor='255,255,255',
+inp = dict(Measure='Plugin', Plugin='InputText', FontFace='#FontBody#', FontSize=10, FontColor='#Ink#', SolidColor='#Card#',
            FocusDismiss=1, DynamicVariables=1)
 # note: FocusDismiss must stay 1. While an InputText box is open the whole skin stops reacting, so a box that
 # stays open would freeze every other button of the widget
@@ -662,118 +662,120 @@ sec('MeasureAppleID', X=20, Y=OY + 362, W=360, H=24, DefaultValue='#AppleID#',
 sec('MeasureApplePw', X=20, Y=OY + 362, W=360, H=24, DefaultValue='', Password=1,
     Command1='[!SetVariable NewApplePw """$UserInput$"""]' + act('SaveApplePw()'), **{**inp, 'FontSize': 9})
 
-sec('StyTxt', FontFace='Nunito', FontWeight=700, FontSize=10, FontColor='#Ink#', AntiAlias=1, DynamicVariables=1, Hidden=1)
-sec('StyScript', FontFace='Cormorant Garamond', FontWeight=700, StringStyle='Italic', FontSize=15, FontColor='#Berry#', AntiAlias=1,
+sec('StyTxt', FontFace='#FontBody#', FontWeight='#W7#', FontSize=10, FontColor='#Ink#', AntiAlias=1, DynamicVariables=1, Hidden=1)
+sec('StyScript', FontFace='#FontHead#', FontWeight=600, StringStyle='#HeadStyle#', FontSize=15, FontColor='#Berry#', AntiAlias=1,
     DynamicVariables=1, Hidden=1)
 
 # ---------- mini calendar ----------
 bob = '(3*#Bob#*Sin([MeasureBob]*PI/20))'
 sec('MeterMini', Meter='Image', ImageName='#@#Images\\takvim#ImgSfx#.png', X=338, Y=f'(2+{bob})', W=56, H=60, AntiAlias=1,
     DynamicVariables=1, Group='Mini', ToolTipText=f'{NAME}: #T_Tooltip#', LeftMouseUpAction=act('Toggle()'))
-sec('MeterMiniMon', Meter='String', MeterStyle='StyTxt', X=366, Y=f'(10+{bob})', StringAlign='Center', FontWeight=900, FontSize=6.5,
-    FontColor='255,255,255', Text='#MiniMon#', Hidden=0, Group='Mini')
-sec('MeterMiniDay', Meter='String', MeterStyle='StyTxt', X=366, Y=f'(39+{bob})', StringAlign='CenterCenter', FontWeight=900, FontSize=15,
+sec('MeterMiniMon', Meter='String', MeterStyle='StyTxt', X=366, Y=f'(10+{bob})', StringAlign='Center', FontWeight='#W9#', FontSize=6.5,
+    FontColor='#OnAcc#', Text='#MiniMon#', Hidden=0, Group='Mini')
+sec('MeterMiniDay', Meter='String', MeterStyle='StyTxt', X=366, Y=f'(39+{bob})', StringAlign='CenterCenter', FontWeight='#W9#', FontSize=15,
     FontColor='#HeadInk#', Text='#MiniDay#', Hidden=0, Group='Mini')
-sec('MeterBadgeBg', Meter='Shape', X=380, Y=0, Shape='Ellipse 10,10,9 | Fill Color #Red#,#BadgeA# | Stroke Color 255,255,255,#BadgeA# | StrokeWidth 2',
+sec('MeterBadgeBg', Meter='Shape', X=380, Y=0, Shape='Ellipse 10,10,9 | Fill Color #Red#,#BadgeA# | Stroke Color #Card#,#BadgeA# | StrokeWidth 2',
     DynamicVariables=1, Group='Mini')
-sec('MeterBadge', Meter='String', MeterStyle='StyTxt', X=390, Y=2, StringAlign='Center', FontWeight=900, FontSize=8, FontColor='255,255,255',
+sec('MeterBadge', Meter='String', MeterStyle='StyTxt', X=390, Y=2, StringAlign='Center', FontWeight='#W9#', FontSize=8, FontColor='255,255,255',
     Text='#Badge#', Hidden=0, Group='Mini')
 
 # ---------- panel frame ----------
-shp = {'Shape': f'Rectangle 1.5,{OY + 1.5},397,(#PanelH#-3),20 | Fill Color #Paper# | Stroke Color #Pink# | StrokeWidth 3',
-       'Shape2': f'Rectangle 1.5,{OY + 1.5},397,58,19 | Fill Color #Pink# | StrokeWidth 0',
-       'Shape3': f'Rectangle 1.5,{OY + 30},397,30 | Fill Color #Pink# | StrokeWidth 0'}
+shp = {'Shape': f'Rectangle 1.5,{OY + 1.5},397,(#PanelH#-3),#PanelR# | Fill Color #Paper# | Stroke Color #Frame# | StrokeWidth #FrameW#',
+       'Shape2': f'Rectangle 2,{OY + 2},396,58,#HeadR# | Fill Color #HeadBg# | StrokeWidth 0',
+       'Shape3': f'Rectangle 2,{OY + 30},396,30 | Fill Color #HeadBg# | StrokeWidth 0',
+       # sade: dalgali kenar yerine ince cizgi
+       'Shape4': f'Line 2,{OY + 60},398,{OY + 60} | Stroke Color #Line#,(255-#ScA#) | StrokeWidth 1'}
 for n in range(29):
-    shp[f'Shape{n + 4}'] = f'Ellipse {7 + n * 14},{OY + 60},7,6 | Fill Color #Pink# | StrokeWidth 0'
+    shp[f'Shape{n + 5}'] = f'Ellipse {7 + n * 14},{OY + 60},7,6 | Fill Color #Pink#,#ScA# | StrokeWidth 0'
 sec('MeterBg', Meter='Shape', X=0, Y=0, DynamicVariables=1, Group='Panel', Hidden=1, **shp)
 sec('MeterHeadIcon', Meter='Image', ImageName='#@#Images\\takvim#ImgSfx#.png', X=14, Y=OY + 13, W=28, H=30, AntiAlias=1,
     DynamicVariables=1, Group='Panel', Hidden=1)
-script('MeterTitle', 50, 12, '#T_Title#', 'Panel', size=19, color='#HeadInk#')
+sec('MeterTitle', Meter='String', MeterStyle='StyScript', X='#TitleX#', Y=OY + 31, StringAlign='LeftCenter', FontSize='(19*#HScale#)', FontColor='#HeadInk#', Text='#T_Title#', Group='Panel')
 pill('BtnSet', 'Panel', 254, 16, 66, '#T_Settings#', act("Show('set')"))
 pill('BtnClose', 'Panel', 326, 16, 62, '#T_Minimize#', act("Show('mini')"))
 
 # ---------- ADD ----------
 G = 'Add'
 script('MeterQ', 16, 72, '#T_Q#', G)
-sec('MeterTitleBg', Meter='Shape', X=14, Y=OY + 100, Shape='Rectangle 0,0,372,32,16 | Fill Color #Soft# | Stroke Color #Pink# | StrokeWidth 1.5',
+sec('MeterTitleBg', Meter='Shape', X=14, Y=OY + 100, Shape='Rectangle 0,0,372,32,#BoxR# | Fill Color #Soft# | Stroke Color #Frame# | StrokeWidth 1.5',
     DynamicVariables=1, Group=G, Hidden=1, LeftMouseUpAction='[!CommandMeasure MeasureTitle "ExecuteBatch 1"]')
 txt('MeterTitleTxt', G, 30, 116, '#TitleShow#', W=340, ClipString=1, StringAlign='LeftCenter', FontSize=9.5, FontColor='#TitleCol#')
 for i, (n, w, col) in enumerate(CATS, 1):
     sec(f'MeterCh{i}', Meter='Shape', X=f'#T_ChX{i}#', Y=OY + 142,
-        Shape=f'Rectangle 0,0,#T_ChW{i}#,28,14 | Fill Color #Ch{i}F# | Stroke Color #Cat{i}Col# | StrokeWidth 1.5',
+        Shape=f'Rectangle 0,0,#T_ChW{i}#,28,#PillR# | Fill Color #Ch{i}F# | Stroke Color #Cat{i}Col# | StrokeWidth 1.5',
         Shape2=f'Ellipse 12,14,4 | Fill Color #Ch{i}D# | StrokeWidth 0',
         DynamicVariables=1, Group=G, Hidden=1, LeftMouseUpAction=act(f'SetCat({i})'))
-    txt(f'MeterCh{i}T', G, f'(#T_ChX{i}#+21)', 156, f'#T_Cat{i}#', StringAlign='LeftCenter', FontSize='#T_ChFont#', FontWeight=800, FontColor=f'#Ch{i}T#')
+    txt(f'MeterCh{i}T', G, f'(#T_ChX{i}#+21)', 156, f'#T_Cat{i}#', StringAlign='LeftCenter', FontSize='#T_ChFont#', FontWeight='#W8#', FontColor=f'#Ch{i}T#')
 # month grid
-sec('MeterCalBg', Meter='Shape', X=14, Y=OY + 180, Shape='Rectangle 0,0,372,212,16 | Fill Color #Soft# | StrokeWidth 0',
+sec('MeterCalBg', Meter='Shape', X=14, Y=OY + 180, Shape='Rectangle 0,0,372,212,#CardR# | Fill Color #Soft# | StrokeWidth 0',
     DynamicVariables=1, Group=G, Hidden=1)
 script('MeterMon', 28, 184, '#MonLbl#', G, size=15)
-pill('BtnToday', G, 246, 186, 58, '#T_TodayBtn#', act('Today()'), fill='255,255,255,255', hover='#Pink#', color='#Berry#', h=24, size=8)
+pill('BtnToday', G, 246, 186, 58, '#T_TodayBtn#', act('Today()'), fill='#Card#', hover='#Pink#', color='#Berry#', h=24, size=8)
 for nm, xx, dd, tt in [('MeterMPrev', 322, -1, '‹'), ('MeterMNext', 354, 1, '›')]:
-    sec(nm, Meter='String', MeterStyle='StyTxt', X=xx, Y=OY + 182, W=24, StringAlign='Left', FontSize=16, FontWeight=900, FontColor='#Berry#',
+    sec(nm, Meter='String', MeterStyle='StyTxt', X=xx, Y=OY + 182, W=24, StringAlign='Left', FontSize=16, FontWeight='#W9#', FontColor='#Berry#',
         Text=tt, SolidColor='0,0,0,1', LeftMouseUpAction=act(f'Month({dd})'), Group=G)
 for i in range(7):
-    txt(f'MeterWd{i}', G, 44 + 52 * i, 218, f'#T_G{i + 1}#', StringAlign='Center', FontSize=8, FontWeight=800, FontColor='#Mute#')
+    txt(f'MeterWd{i}', G, 44 + 52 * i, 218, f'#T_G{i + 1}#', StringAlign='Center', FontSize=8, FontWeight='#W8#', FontColor='#Mute#')
 for i in range(1, 43):
     r, c = divmod(i - 1, 7)
     cx, cy = 44 + 52 * c, 248 + 24 * r
     sec(f'MeterD{i}Bg', Meter='Shape', X=cx - 13, Y=OY + cy - 12,
-        Shape=f'Ellipse 13,12,11 | Fill Color #Pink2#,#D{i}A# | Stroke Color #Red#,#D{i}R# | StrokeWidth 1.5',
+        Shape=f'Rectangle 2,1,22,22,(Min(#TickR#,11)) | Fill Color #Pink2#,#D{i}A# | Stroke Color #Red#,#D{i}R# | StrokeWidth 1.5',
         DynamicVariables=1, Group=G, Hidden=1, LeftMouseUpAction=act(f'Pick({i})'))
-    txt(f'MeterD{i}', G, cx, cy, f'#D{i}T#', StringAlign='CenterCenter', FontSize=9, FontWeight=800, FontColor=f'#D{i}C#')
+    txt(f'MeterD{i}', G, cx, cy, f'#D{i}T#', StringAlign='CenterCenter', FontSize=9, FontWeight='#W8#', FontColor=f'#D{i}C#')
     # coloured dots under the day number: one per category of the events on that day
     sec(f'MeterD{i}Dot', Meter='Shape', X=cx - 12, Y=OY + cy + 6,
-        **{(f'Shape{k}' if k > 1 else 'Shape'): f'Ellipse (#D{i}X{k}#),3,2.6 | Fill Color #D{i}P{k}# | Stroke Color 255,255,255,#D{i}S{k}# | StrokeWidth 1' for k in (1, 2, 3)},
+        **{(f'Shape{k}' if k > 1 else 'Shape'): f'Ellipse (#D{i}X{k}#),3,2.6 | Fill Color #D{i}P{k}# | Stroke Color #Card#,#D{i}S{k}# | StrokeWidth 1' for k in (1, 2, 3)},
         DynamicVariables=1, Group=G, Hidden=1)
 # time
-txt('MeterSaat', G, 20, 416, '#T_Time#', StringAlign='LeftCenter', FontSize=9.5, FontWeight=800, FontColor='#Berry#')
-sec('MeterTimeBg', Meter='Shape', X=64, Y=OY + 402, Shape='Rectangle 0,0,112,28,14 | Fill Color #Soft# | Stroke Color #Pink# | StrokeWidth 1.5',
+txt('MeterSaat', G, 20, 416, '#T_Time#', StringAlign='LeftCenter', FontSize=9.5, FontWeight='#W8#', FontColor='#Berry#')
+sec('MeterTimeBg', Meter='Shape', X=64, Y=OY + 402, Shape='Rectangle 0,0,112,28,#PillR# | Fill Color #Soft# | Stroke Color #Frame# | StrokeWidth 1.5',
     DynamicVariables=1, Group=G, Hidden=1, LeftMouseUpAction=act('TogglePicker()'))
-txt('MeterTimeTxt', G, 106, 416, '#TimeShow#', StringAlign='CenterCenter', FontSize=9, FontWeight=800, FontColor='#Ink#')
+txt('MeterTimeTxt', G, 106, 416, '#TimeShow#', StringAlign='CenterCenter', FontSize=9, FontWeight='#W8#', FontColor='#Ink#')
 # little clock at the right of the time box
 sec('MeterClock', Meter='Shape', X=150, Y=OY + 409,
     Shape='Ellipse 7,7,6 | Fill Color 0,0,0,0 | Stroke Color #Berry# | StrokeWidth 1.5',
     Shape2='Line 7,7,7,3.5 | Stroke Color #Berry# | StrokeWidth 1.5',
     Shape3='Line 7,7,9.5,8.5 | Stroke Color #Berry# | StrokeWidth 1.5',
     DynamicVariables=1, Group=G, Hidden=1)
-sec('MeterAllBg', Meter='Shape', X=184, Y=OY + 402, Shape='Rectangle 0,0,70,28,14 | Fill Color #AllF# | Stroke Color #Pink# | StrokeWidth 1.5',
+sec('MeterAllBg', Meter='Shape', X=184, Y=OY + 402, Shape='Rectangle 0,0,70,28,#PillR# | Fill Color #AllF# | Stroke Color #Frame# | StrokeWidth 1.5',
     DynamicVariables=1, Group=G, Hidden=1, LeftMouseUpAction=act('AllDay()'))
-txt('MeterAllTxt', G, 219, 416, '#T_AllDay#', StringAlign='CenterCenter', FontSize=8.5, FontWeight=800, FontColor='#Berry#')
+txt('MeterAllTxt', G, 219, 416, '#T_AllDay#', StringAlign='CenterCenter', FontSize=8.5, FontWeight='#W8#', FontColor='#Berry#')
 txt('MeterRep', G, 264, 416, '#RepInfo#', StringAlign='LeftCenter', FontSize=8.5, FontColor='#Mute#')
-txt('MeterSummary', G, 200, 446, '#Summary#', W=372, ClipString=1, StringAlign='CenterCenter', FontSize=9, FontWeight=800, FontColor='#Berry#')
-pill('BtnAdd', G, 14, 464, 372, '#AddLbl#', act('Add()'), fill='#Pink2#', hover='#Berry#', color='255,255,255', h=38, size=11)
+txt('MeterSummary', G, 200, 446, '#Summary#', W=372, ClipString=1, StringAlign='CenterCenter', FontSize=9, FontWeight='#W8#', FontColor='#Berry#')
+pill('BtnAdd', G, 14, 464, 372, '#AddLbl#', act('Add()'), fill='#Pink2#', hover='#Berry#', color='#OnAcc#', h=38, size=11)
 # ---- time picker: an hour list and a minute list that drop up from the time box ----
 PG = 'Pick'
-sec('MeterPickBg', Meter='Shape', X=64, Y=OY + 176, Shape='Rectangle 0,0,180,222,12 | Fill Color #Paper# | Stroke Color #Pink2# | StrokeWidth 1.5',
+sec('MeterPickBg', Meter='Shape', X=64, Y=OY + 176, Shape='Rectangle 0,0,180,222,#CardR# | Fill Color #Paper# | Stroke Color #Pink2# | StrokeWidth 1.5',
     Shape2='Line 122,8,122,214 | Stroke Color #Pink# | StrokeWidth 1', DynamicVariables=1, Group=PG, Hidden=1,
     LeftMouseUpAction='[]')
 for h in range(24):
     col, row = divmod(h, 12)
     sec(f'MeterPH{h}', Meter='String', MeterStyle='StyTxt', X=70 + 52 * col + 24, Y=OY + 182 + 17.5 * row, W=48, H=17, StringAlign='Center',
-        FontSize=9, FontWeight=800, FontColor=f'#PH{h}C#', SolidColor=f'#PH{h}B#', Text=f'{h:02d}', Group=PG, Hidden=1,
+        FontSize=9, FontWeight='#W8#', FontColor=f'#PH{h}C#', SolidColor=f'#PH{h}B#', Text=f'{h:02d}', Group=PG, Hidden=1,
         LeftMouseUpAction=act(f'PickHour({h})'))
 for j in range(12):
     sec(f'MeterPM{j}', Meter='String', MeterStyle='StyTxt', X=190 + 24, Y=OY + 182 + 17.5 * j, W=48, H=17, StringAlign='Center',
-        FontSize=9, FontWeight=800, FontColor=f'#PM{j}C#', SolidColor=f'#PM{j}B#', Text=f'{5 * j:02d}', Group=PG, Hidden=1,
+        FontSize=9, FontWeight='#W8#', FontColor=f'#PM{j}C#', SolidColor=f'#PM{j}B#', Text=f'{5 * j:02d}', Group=PG, Hidden=1,
         LeftMouseUpAction=act(f'PickMin({5 * j})'))
-txt('MeterStatus', G, 200, 516, '#Status#', W=372, ClipString=1, StringAlign='CenterCenter', FontSize=9.5, FontWeight=900, FontColor='#StatusCol#')
+txt('MeterStatus', G, 200, 516, '#Status#', W=372, ClipString=1, StringAlign='CenterCenter', FontSize=9.5, FontWeight='#W9#', FontColor='#StatusCol#')
 # upcoming
 script('MeterUpLbl', 16, 528, '#T_Upcoming#', G)
-sec('MeterUpRef', Meter='String', MeterStyle='StyTxt', X=380, Y=OY + 538, StringAlign='Right', FontSize=8.5, FontWeight=800,
+sec('MeterUpRef', Meter='String', MeterStyle='StyTxt', X=380, Y=OY + 538, StringAlign='Right', FontSize=8.5, FontWeight='#W8#',
     FontColor='#Berry#', Text='#T_Refresh#', SolidColor='0,0,0,1', LeftMouseUpAction=act('RefreshList()'), Group=G)
 for i in range(1, 5):
     y = 568 + 18 * (i - 1)
     sec(f'MeterL{i}Dot', Meter='Shape', X=18, Y=OY + y - 5, Shape=f'Ellipse 5,5,4 | Fill Color #L{i}C#,#L{i}A# | StrokeWidth 0',
         DynamicVariables=1, Group=G, Hidden=1)
-    txt(f'MeterL{i}D', G, 30, y, f'#L{i}D#', W=104, ClipString=1, StringAlign='LeftCenter', FontSize=8.5, FontWeight=800, FontColor='#Mute#')
+    txt(f'MeterL{i}D', G, 30, y, f'#L{i}D#', W=104, ClipString=1, StringAlign='LeftCenter', FontSize=8.5, FontWeight='#W8#', FontColor='#Mute#')
     txt(f'MeterL{i}T', G, 136, y, f'#L{i}T#', W=212, ClipString=1, StringAlign='LeftCenter', FontSize=9)
-    sec(f'MeterL{i}X', Meter='String', MeterStyle='StyTxt', X=382, Y=OY + y, W=34, H=18, StringAlign='RightCenter', FontSize=9, FontWeight=900,
+    sec(f'MeterL{i}X', Meter='String', MeterStyle='StyTxt', X=382, Y=OY + y, W=34, H=18, StringAlign='RightCenter', FontSize=9, FontWeight='#W9#',
         FontColor='#Red#', Text=f'#L{i}X#', SolidColor='0,0,0,1', ToolTipText='#T_DelTip#', LeftMouseUpAction=act(f'Del({i})'), Group=G)
 txt('MeterListInfo', G, 20, 560, '#ListInfo#', W=360, H=40, ClipString=2, FontSize=8.5, FontColor='#Mute#')
 
 # ---------- SETTINGS ----------
 G = 'Set'
-sec('MeterSBack', Meter='String', MeterStyle='StyTxt', X=20, Y=OY + 72, FontSize=9, FontWeight=800, FontColor='#Berry#', Text='#T_Back#',
+sec('MeterSBack', Meter='String', MeterStyle='StyTxt', X=20, Y=OY + 72, FontSize=9, FontWeight='#W8#', FontColor='#Berry#', Text='#T_Back#',
     SolidColor='0,0,0,1', LeftMouseUpAction=act("Show('add')"), Group=G)
 # Google or Apple: the two pills switch which steps are shown (groups SetG / SetA)
 pill('BtnPG', G, 232, 94, 74, 'Google', act("SetProvider('google')"), fill='#PGF#', hover='#Pink#', color='#PGT#', h=26, size=8.5)
@@ -797,30 +799,44 @@ for sfx, t, b, a in steps:
     i = num[sfx]
     grp = 'Set | SetA' if sfx else 'Set | SetG'
     y = 160 + 48 * (i - 1)
-    sec(f'MeterStep{i}{sfx}N', Meter='Shape', X=20, Y=OY + y, Shape='Ellipse 11,11,10 | Fill Color #Pink# | StrokeWidth 0',
+    sec(f'MeterStep{i}{sfx}N', Meter='Shape', X=20, Y=OY + y, Shape='Rectangle 1,1,20,20,(#TickR#*10/13) | Fill Color #Soft# | Stroke Color #Frame# | StrokeWidth 1',
         DynamicVariables=1, Group=grp, Hidden=1)
-    txt(f'MeterStep{i}{sfx}NT', grp, 31, y + 11, str(i), StringAlign='CenterCenter', FontSize=8.5, FontWeight=900, FontColor='#HeadInk#')
+    txt(f'MeterStep{i}{sfx}NT', grp, 31, y + 11, str(i), StringAlign='CenterCenter', FontSize=8.5, FontWeight='#W9#', FontColor='#HeadInk#')
     txt(f'MeterStep{i}{sfx}', grp, 48, y + 1, t, W=230 if b else 336, H=40, ClipString=2, FontSize=8.5)
     if b:
-        pill(f'BtnStep{i}{sfx}', grp, 286, y - 2, 100, b, a, fill='#Pink2#', hover='#Berry#', color='255,255,255')
+        pill(f'BtnStep{i}{sfx}', grp, 286, y - 2, 100, b, a, fill='#Pink2#', hover='#Berry#', color='#OnAcc#')
 # Apple: a note in place of a 4th step
 txt('MeterStep4ANote', 'Set | SetA', 20, 306, '#T_Step4A#', W=360, H=40, ClipString=2, FontSize=8.5, FontColor='#Mute#')
-txt('MeterConn', G, 20, 356, '#ConnInfo#', W=360, H=34, ClipString=2, FontSize=8.5, FontWeight=800, FontColor='#ConnCol#')
+txt('MeterConn', G, 20, 356, '#ConnInfo#', W=360, H=34, ClipString=2, FontSize=8.5, FontWeight='#W8#', FontColor='#ConnCol#')
 pill('BtnTest', G, 20, 396, 120, '#T_Test#', act('Test()'), fill='#Soft#', hover='#Pink#', color='#Berry#')
 pill('BtnUnlink', G, 148, 396, 120, '#T_Unlink#', act('Unlink()'), fill='#Soft#', hover='#Pink#', color='#Berry#')
-txt('MeterSStatus', G, 20, 432, '#Status#', W=360, H=32, ClipString=2, FontSize=8.5, FontWeight=800, FontColor='#Red#')
+txt('MeterSStatus', G, 20, 432, '#Status#', W=360, H=32, ClipString=2, FontSize=8.5, FontWeight='#W8#', FontColor='#Red#')
 script('MeterSL2', 20, 466, '#T_Look#', G)
-txt('MeterSwL', G, 20, 512, '#T_Colour#', StringAlign='LeftCenter', FontSize=9.5)
-for i, th in enumerate(THEMES, 1):
-    sec(f'MeterSw{i}', Meter='Shape', X=110 + 36 * (i - 1), Y=OY + 498,
-        Shape=f'Ellipse 14,14,11 | Fill Color {PAL[th]["Pink2"]} | StrokeWidth 0',
-        Shape2=f'Ellipse 14,14,13 | Fill Color 0,0,0,0 | Stroke Color #Ink#,#Sw{i}A# | StrokeWidth 1.5',
-        DynamicVariables=1, Group=G, Hidden=1, ToolTipText=th.capitalize(), LeftMouseUpAction=act(f'SetTheme({i})'))
-txt('MeterBobL', G, 20, 552, '#T_Bob#', StringAlign='LeftCenter', FontSize=9.5)
-pill('BtnBob', G, 150, 538, 70, '#BobTxt#', act('ToggleBob()'), fill='#Soft#', hover='#Pink#', color='#Berry#')
-txt('MeterLangL', G, 20, 590, '#T_Language#', StringAlign='LeftCenter', FontSize=9.5)
-pill('BtnLang', G, 150, 576, 90, '#T_LangName#', act('ToggleLang()'), fill='#Soft#', hover='#Pink#', color='#Berry#')
-txt('MeterTip', G, 20, 616, '#T_Tip#', W=360, ClipString=1, FontSize=8, FontColor='#Mute#')
+
+
+def seg(name, y, label, opts):
+    txt(name + 'L', G, 20, y + 14, label, StringAlign='LeftCenter', FontSize=9.5)
+    x = 150
+    for key, text, w, act_, f, t in opts:
+        pill(name + key, G, x, y, w, text, act(act_), fill=f, hover=f, color=t)
+        x += w + 6
+
+
+seg('MeterSty', 498, '#T_Style#', [('P', '#T_Pastel#', 76, "SetStyle('pastel')", '#StPF#', '#StPT#'),
+                                    ('S', '#T_Sade#', 76, "SetStyle('sade')", '#StSF#', '#StST#')])
+seg('MeterMd', 536, '#T_Mode#', [('A', '#T_Light#', 76, "SetMode('acik')", '#MdAF#', '#MdAT#'),
+                                  ('K', '#T_Dark#', 76, "SetMode('koyu')", '#MdKF#', '#MdKT#')])
+txt('MeterSwL', G, 20, 588, '#T_Colour#', StringAlign='LeftCenter', FontSize=9.5)
+for i in range(1, 6):
+    sec(f'MeterSw{i}', Meter='Shape', X=146 + 36 * (i - 1), Y=OY + 574,
+        Shape=f'Rectangle 3,3,22,22,#SwR# | Fill Color #Dot{i}# | StrokeWidth 0',
+        Shape2=f'Rectangle 1,1,26,26,(#SwR#+2) | Fill Color 0,0,0,0 | Stroke Color #Ink#,#Sw{i}A# | StrokeWidth 1.5',
+        DynamicVariables=1, Group=G, Hidden=1, ToolTipText=f'#DotN{i}#', LeftMouseUpAction=act(f'SetTheme({i})'))
+txt('MeterBobL', G, 20, 628, '#T_Bob#', StringAlign='LeftCenter', FontSize=9.5)
+pill('BtnBob', G, 150, 614, 70, '#BobTxt#', act('ToggleBob()'), fill='#Soft#', hover='#Pink#', color='#Berry#')
+txt('MeterLangL', G, 20, 666, '#T_Language#', StringAlign='LeftCenter', FontSize=9.5)
+pill('BtnLang', G, 150, 652, 90, '#T_LangName#', act('ToggleLang()'), fill='#Soft#', hover='#Pink#', color='#Berry#')
+txt('MeterTip', G, 20, 692, '#T_Tip#', W=360, ClipString=1, FontSize=8, FontColor='#Mute#')
 
 ini = '\n'.join(S)
 w16(f'{base}/{SK}.ini', ini)
