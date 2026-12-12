@@ -28,7 +28,7 @@
 
 Doğum günlerini, buluşmaları, randevuları Google Takvim'e yazmak aslında 30 saniyelik iş. Ama tarayıcıyı aç, takvime gir, güne tıkla, başlığı yaz, rengi seç, kaydet derken çoğu zaman üşeniyoruz ve unutuyoruz.
 
-Takvim Defteri bu adımları tek yere topluyor: masaüstündeki minik takvime tıkla, ne olduğunu yaz, kategori ve günü seç, **Takvime ekle**. Etkinlik kendi renginde Google Takvim'ine düşer; telefonundaki takvimde de hemen görünür. Masaüstü Defterleri ailesinden: Ders Defteri, Alışkanlık Defteri ve Not Defteri ile yan yana bir set gibi durur.
+Takvim Defteri bu adımları tek yere topluyor: masaüstündeki minik takvime tıkla, ne olduğunu yaz, kategori ve günü seç, **Takvime ekle**. Etkinlik kendi renginde Google Takvim'ine düşer; telefonundaki takvimde de hemen görünür. Masaüstü Defterleri ailesinden: Ders Defteri, Alışkanlık Defteri ve Not Kâğıdı ile yan yana bir set gibi durur.
 
 ## ✨ Neler yapıyor?
 
@@ -125,7 +125,7 @@ Bu uygulama **Masaüstü Defterleri** ailesinden. Dördü aynı Pastel ve Sade t
 | 🎀 | [Ders Defteri](https://github.com/mehlikaceylinaydogan/ders-defteri) | Moodle ödevleri, teslim tarihleri ve ders notları |
 | 📅 | **Takvim Defteri** (bu sayfa) | Google ya da Apple Takvim'e tek tıkla etkinlik ekleme |
 | ✅ | [Alışkanlık Defteri](https://github.com/mehlikaceylinaydogan/aliskanlik-defteri) | Alışkanlık takibi, seri ve 21 gün hedefi |
-| 📝 | [Not Defteri](https://github.com/mehlikaceylinaydogan/yapiskan-not) | Masaüstünde duran pastel renkli yapışkan not kâğıdı |
+| 📝 | [Not Kâğıdı](https://github.com/mehlikaceylinaydogan/yapiskan-not) | Masaüstünde duran pastel renkli yapışkan not kâğıdı |
 
 ## 📁 İçindekiler
 
