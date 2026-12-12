@@ -3,7 +3,7 @@
 # 📅 Takvim Defteri
 
 **Google ya da Apple Takvim'e bağlı, estetik bir masaüstü takvim widget'ı**
-*An aesthetic desktop widget for Windows, Mac and Linux that adds events straight to Google Calendar (or Apple Calendar on Windows)*
+*Windows, Mac ve Linux için · 🌍 Uygulamada dil seçeneği var: Türkçe ya da İngilizce (Ayarlar › Dil)*
 
 </div>
 
@@ -20,7 +20,6 @@
 - **Sade (Grafit):** antrasit başlık, düz çizgiler, tek bir canlı vurgu rengi (limon, turkuaz, nane, kehribar ya da mor).
 - İkisinin de **Açık** ve **Koyu** modu var: **Ayarlar** sayfasındaki **Tasarım** ve **Mod** satırlarından değiştirirsin; Windows'ta da Mac/Linux'ta da aynı.
 - Etkinliklerin ve diğer ayarların değişmez, yalnızca görünüm değişir.
-
 
 ---
 
@@ -41,7 +40,7 @@ Takvim Defteri bu adımları tek yere topluyor: masaüstündeki minik takvime t�
 - 🗑️ **Silme:** yaklaşan bir etkinliğin yanındaki **×**'e iki kez bas, Google (ya da Apple) Takvim'den de silinir.
 - 🍎 **Apple Takvim (iCloud):** bilgisayarın Windows ama takvimin iPhone'da mı? Ayarlar'da **Apple**'ı seç; eklediklerin iPhone'undaki Takvim'e gider, oradaki etkinlikler de widget'ta görünür.
 - 🎨 **5 pastel renk:** pembe, mavi, yeşil, sarı, lila (Ayarlar › Renk)
-- 🌍 **Dil:** Türkçe ya da English (Ayarlar › Dil)
+- 🌍 **Dil:** Türkçe ya da İngilizce (Ayarlar › Dil)
 
 ## 🪟 Windows'a kurulum
 
@@ -103,12 +102,6 @@ Ayrıntılar: [mac-linux/README.md](mac-linux/README.md)
 - Widget ilk açılışta senin için rastgele bir **anahtar** üretir; kod yalnızca bu anahtarla gelen istekleri kabul eder.
 - Bağlantın ve anahtarın sadece senin bilgisayarında (`@Resources/Variables.inc`) durur. Bu depoda kimsenin kişisel bilgisi yok. **Bağlantını kimseyle paylaşma.**
 - **Apple:** asıl şifren değil, yalnızca Apple'ın verdiği *uygulamaya özel parola* kullanılır. Bu parola Windows'un kendi şifrelemesiyle (DPAPI) `%APPDATA%\Rainmeter\TakvimDefteri-apple.json` dosyasında durur; başka bir bilgisayarda ya da başka bir Windows kullanıcısında açılamaz. Widget iCloud'a (`caldav.icloud.com`) yalnızca takvim için bağlanır (CalDAV), işi `@Resources/Apple.ps1` adlı küçük bir PowerShell betiği yapar; içini açıp okuyabilirsin.
-
-## 🌍 English
-
-A cute Rainmeter widget for Windows. Click the little calendar, type an event, pick a category and a day, and it lands in your Google Calendar in a matching colour. Switch the language in **Ayarlar › Dil** (Settings › Language). It works instantly through your browser; for one-click adding, follow the 4 steps in Settings to deploy a tiny Google Apps Script in your own account. No passwords, no third-party servers.
-
-Using Apple Calendar on a Windows PC? Pick **Apple** at the top of Settings, create an app-specific password at [account.apple.com](https://account.apple.com) (Sign-In and Security › App-Specific Passwords), then type your Apple Account email and paste that password. Events go straight to iCloud and your upcoming iCloud events show up in the widget. The password is stored only on your PC, encrypted by Windows (DPAPI).
 
 ## 🛠️ Sorun çıkarsa / kaldırma
 
