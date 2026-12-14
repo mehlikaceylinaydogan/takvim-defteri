@@ -25,7 +25,7 @@ def w16(path, text):
     open(path, 'w', encoding='utf-16', newline='').write(text.replace('\r\n', '\n').replace('\n', '\r\n'))
 
 w16(f'{base}/{R}/Variables.inc',
-    "[Variables]\n; Google bağlantın ve anahtarın burada durur (kimseyle paylaşma)\nScriptURL=\nKey=\nBob=1\nLang=tr\nStartView=\n"
+    "[Variables]\n; Google bağlantın ve anahtarın burada durur (kimseyle paylaşma)\nScriptURL=\nKey=\nBob=1\nLang=tr\nStartView=\n; boyut: 100, 125 ya da 150\nSize=\n"
     # Apple (iCloud): hangi takvim, Apple Kimliği ve bağlı mı. Parola burada değil, Windows'un şifrelediği ayrı bir dosyada durur
     "Saglayici=google\nAppleID=\nAppleBagli=\nAppleAd=\n"
     # ç/ğ/ş gibi harfli Windows kullanıcı adlarında Lua dosya açamazsa kayıtlar burada durur, güncellemede korunur
