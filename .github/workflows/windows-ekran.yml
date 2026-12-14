@@ -41,7 +41,7 @@ jobs:
           & $c "SetProvider('google')"; & $c "Show('add')"
           & $c "SetMode('koyu')"; Start-Sleep 3; & $c "Show('add')"; Foto '6-pastel-koyu'
           & $c "SetStyle('sade')"; Start-Sleep 3; & $c "Show('add')"; Foto '7-sade-koyu'
-          & $c "SetMode('acik')"; Foto '8-sade-acik-ayarlar'
+          & $c "Show('set')"; & $c "SetMode('acik')"; Foto '8-sade-acik-ayarlar'
           & $c "Show('add')"; Foto '9-sade-acik'
           & $c "SetStyle('pastel')"; Start-Sleep 3
           & $c "ToggleLang()"; Start-Sleep 4; Foto '5-ayarlar-apple-en'

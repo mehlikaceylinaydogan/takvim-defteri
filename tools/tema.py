@@ -85,7 +85,7 @@ def tema_vars(style, mode, tone):
     v['PillH'] = h('26292e') if sade else ('0,0,0,130' if koyu else '255,255,255,255')
     v['PillS'] = (h('3a3d44') + ',255') if sade else p['Line'] + ',0'
     v['BodyS'] = p['Line'] + (',255' if sade else ',0')
-    v['HeadImg'] = ('bas' if sade else 'aliskanlik') + v['ImgSfx']
+    v['HeadImg'] = ('bas' if sade else 'takvim-k') + v['ImgSfx']
     for i, c in enumerate(DOTS[style], 1):
         v[f'Dot{i}'] = c
     for i, (tr, en) in enumerate(NAMES[style], 1):

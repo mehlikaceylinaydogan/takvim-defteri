@@ -4,6 +4,7 @@ STR = {
     'Title': ('Takvimim', 'My Calendar'),
     'Settings': ('Ayarlar', 'Settings'),
     'Minimize': ('Küçült', 'Hide'),
+    'ModeTip': ('Koyu / açık mod', 'Dark / light mode'),
     'Q': ('Ne ekleyelim?', 'What shall we add?'),
     'Cat1': ('Doğum günü', 'Birthday'),
     'Cat2': ('Buluşma', 'Meetup'),

@@ -263,8 +263,14 @@ end
 local function applyTheme(th, st, md)
   local f = io.open(themePath(), 'w')
   if f then f:write(th .. '|' .. st .. '|' .. md .. '\n'); f:close() end
-  SKIN:Bang('!WriteKeyValue', 'Variables', 'StartView', 'set', V('@') .. 'Variables.inc')
+  -- renk/mod ana ekrandan degistiyse yenilemeden sonra yine ana ekran acilsin
+  SKIN:Bang('!WriteKeyValue', 'Variables', 'StartView', view == 'set' and 'set' or 'add', V('@') .. 'Variables.inc')
   if writeTheme(th, st, md) then SKIN:Bang('!Refresh') end
+end
+
+function ToggleMode()
+  local th, st, md = cur()
+  applyTheme(th, st, md == 'koyu' and 'acik' or 'koyu')
 end
 
 function SetTheme(i)
@@ -313,9 +319,10 @@ function Initialize()
   local t = os.date('*t')
   sy, sm, sd = t.year, t.month, t.day
   vy, vm = t.year, t.month
-  if V('StartView') == 'set' then
+  local sv = V('StartView')
+  if sv == 'set' or sv == 'add' then
     SKIN:Bang('!WriteKeyValue', 'Variables', 'StartView', '', V('@') .. 'Variables.inc')
-    Show('set')
+    Show(sv)
   else
     Show('mini')
   end
@@ -362,7 +369,7 @@ function Show(v)
   for _, g in ipairs({'Panel', 'Add', 'Set'}) do
     SKIN:Bang(vis[v][g] and '!ShowMeterGroup' or '!HideMeterGroup', g)
   end
-  set('PanelH', v == 'set' and '716' or '640')
+  set('PanelH', v == 'set' and '716' or '670')
   if V('IconHide') == '1' then SKIN:Bang('!HideMeter', 'MeterHeadIcon') end
   if v == 'set' then
     status = ''
@@ -547,6 +554,7 @@ function Draw()
   else ci = L('ConnTry') end
   set('ConnInfo', ci); set('ConnCol', cc)
   for i, th in ipairs(THEMES) do set('Sw' .. i .. 'A', th == V('Theme') and '255' or '0') end
+  set('ModeIco', V('Mode') == 'koyu' and '\226\152\128' or '\226\152\190')
   set('BobTxt', V('Bob') == '1' and L('On') or L('Off'))
   -- Google / Apple switch
   local a = apple()
