@@ -86,7 +86,7 @@ def icon(style, mode, theme, size=(56, 60)):
         d.rounded_rectangle(((cx - 3) * S, 3 * S, (cx + 3) * S, 15 * S), 3 * S, fill=rgb(p['Berry']))
         d.rounded_rectangle(((cx - 1.6) * S, 4.5 * S, (cx - 0.2) * S, 11 * S), 1 * S, fill=card + (150,))
     if sade:
-        return im.resize((56, 60), Image.LANCZOS)
+        return im.resize(size, Image.LANCZOS)
     # blush cheeks
     for cx in (12, 44):
         d.ellipse(((cx - 4) * S, 45 * S, (cx + 4) * S, 50 * S), fill=rgb(p['Pink']) + (255,))
@@ -99,18 +99,24 @@ def icon(style, mode, theme, size=(56, 60)):
     sx, sy = 50 * S, 6 * S
     d.polygon([(sx, sy - 4 * S), (sx + 1 * S, sy - 1 * S), (sx + 4 * S, sy), (sx + 1 * S, sy + 1 * S), (sx, sy + 4 * S),
                (sx - 1 * S, sy + 1 * S), (sx - 4 * S, sy), (sx - 1 * S, sy - 1 * S)], fill=(255, 214, 102, 255))
-    return im.resize((56, 60), Image.LANCZOS)
+    return im.resize(size, Image.LANCZOS)
 
-for st in tema.STYLES:
-    for md in tema.MODES:
-        for th in THEMES:
-            icon(st, md, th).save(f'{base}/{R}/Images/takvim{tema.img_sfx(st, md, th)}.png')
-            # baslik simgesi tam 28x30: Rainmeter buyuk resmi kucultunce bulaniklasir
-            icon(st, md, th, (28, 30)).save(f'{base}/{R}/Images/takvim-k{tema.img_sfx(st, md, th)}.png')
-            if st == 'sade':  # baslik rozeti (Grafit)
-                bas = Image.new('RGBA', (28, 30), (0, 0, 0, 0))
-                bas.alpha_composite(rozet('takvim', tema.TONE['sade', md][th][0], 28), (0, 1))
-                bas.save(f'{base}/{R}/Images/bas{tema.img_sfx(st, md, th)}.png')
+# her boyut (%100 / %125 / %150) icin resimler kendi klasorunde, tam o boyutta cizilir (bkz. boyut.py)
+import boyut
+for key, z in boyut.SIZES:
+    d = f'{base}/{R}/Images' + ('' if key == '100' else key)
+    os.makedirs(d, exist_ok=True)
+    px = lambda n: boyut.rpx(n, z)
+    for st in tema.STYLES:
+        for md in tema.MODES:
+            for th in THEMES:
+                icon(st, md, th, (px(56), px(60))).save(f'{d}/takvim{tema.img_sfx(st, md, th)}.png')
+                # baslik simgesi tam 28x30: Rainmeter buyuk resmi kucultunce bulaniklasir
+                icon(st, md, th, (px(28), px(30))).save(f'{d}/takvim-k{tema.img_sfx(st, md, th)}.png')
+                if st == 'sade':  # baslik rozeti (Grafit)
+                    bas = Image.new('RGBA', (px(28), px(30)), (0, 0, 0, 0))
+                    bas.alpha_composite(rozet('takvim', tema.TONE['sade', md][th][0], px(28)), (0, px(1)))
+                    bas.save(f'{d}/bas{tema.img_sfx(st, md, th)}.png')
 
 # ---------- ini ----------
 S = []
@@ -861,10 +867,14 @@ txt('MeterBobL', G, 20, 628, '#T_Bob#', StringAlign='LeftCenter', FontSize=9.5)
 pill('BtnBob', G, 150, 614, 70, '#BobTxt#', act('ToggleBob()'), fill='#Soft#', hover='#Pink#', color='#Berry#')
 txt('MeterLangL', G, 20, 666, '#T_Language#', StringAlign='LeftCenter', FontSize=9.5)
 pill('BtnLang', G, 150, 652, 90, '#T_LangName#', act('ToggleLang()'), fill='#Soft#', hover='#Pink#', color='#Berry#')
-txt('MeterTip', G, 20, 692, '#T_Tip#', W=360, ClipString=1, FontSize=8, FontColor='#Mute#', FontFace='#FontMono#', StringCase='#Case#')
+txt('MeterSizeL', G, 20, 704, '#T_Size#', StringAlign='LeftCenter', FontSize=9.5)
+for k, x in (('100', 150), ('125', 226), ('150', 302)):
+    pill(f'BtnSz{k}', G, x, 690, 70, f'#Sz{k}#', act(f"SetSize('{k}', 'set')"), fill='#Soft#', hover='#Pink#', color='#Berry#')
+txt('MeterTip', G, 20, 730, '#T_Tip#', W=360, ClipString=1, FontSize=8, FontColor='#Mute#', FontFace='#FontMono#', StringCase='#Case#')
 
 ini = '\n'.join(S)
-w16(f'{base}/{SK}.ini', ini)
+for sfx, txt_ in boyut.variants(ini, crlf=False).items():
+    w16(f'{base}/{SK}{sfx}.ini', txt_)
 
 # ---------- package ----------
 dest = os.environ.get('DEST', '/mnt/project-files/takvim')

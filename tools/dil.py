@@ -41,6 +41,7 @@ STR = {
     'Dark': ('Koyu', 'Dark'),
     'Bob': ('Kenarda sallanma', 'Gentle bobbing'),
     'Language': ('Dil', 'Language'),
+    'Size': ('Boyut', 'Size'),
     'Tip': ('İpucu: takvimi tutup sürükleyerek istediğin yere taşıyabilirsin.', 'Tip: drag the calendar to move it anywhere.'),
     'Tooltip': ('Tıkla, ekle', 'Click to add'),
     # lua
