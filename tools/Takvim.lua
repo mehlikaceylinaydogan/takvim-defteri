@@ -1035,7 +1035,7 @@ function SizeCheck()
   FixInputs()
   return false
 end
--- keskin modda (yuksek DPI) Windows yazi kutusunun harflerini bir kez daha buyutuyor: kutuya sigmayip yazi gorunmuyordu
+-- keskin modda (yuksek DPI) Windows yazi kutusunun harflerini bir kez daha buyutuyor; boyut tam sayi olmali, kesirliyse yazi hic gorunmuyor
 function FixInputs()
   local list = SKIN:GetVariable('InFonts') or ''
   if list == '' then return end
@@ -1048,7 +1048,7 @@ function FixInputs()
   local f = (tonumber(d:GetStringValue()) or d:GetValue() or 96) / 96
   if f <= 1.01 then return end
   for name, fs in list:gmatch('([^:|]+):([0-9.]+)') do
-    SKIN:Bang('!SetOption', name, 'FontSize', string.format('%.1f', tonumber(fs) / f))
+    SKIN:Bang('!SetOption', name, 'FontSize', tostring(math.max(6, math.floor(tonumber(fs) / f + 0.5))))
     SKIN:Bang('!UpdateMeasure', name)
   end
 end
