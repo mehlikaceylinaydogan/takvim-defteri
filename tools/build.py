@@ -667,8 +667,8 @@ inp = dict(Measure='Plugin', Plugin='InputText', FontFace='#FontBody#', FontSize
            FocusDismiss=1, DynamicVariables=1)
 # note: FocusDismiss must stay 1. While an InputText box is open the whole skin stops reacting, so a box that
 # stays open would freeze every other button of the widget
-sec('MeasureTitle', X=28, Y=OY + 104, W=344, H=24, DefaultValue='#Title#',
-    Command1='[!SetVariable NewTitle """$UserInput$"""]' + act('SetTitle()'), OnDismissAction=act('TitleGone()'), **inp)
+sec('MeasureTitle', X=30, Y=OY + 104, W=340, H=24, DefaultValue='#Title#', SolidColor='#Soft#',
+    Command1='[!SetVariable NewTitle """$UserInput$"""]' + act('SetTitle()'), OnDismissAction=act('TitleGone()'), **{k: v for k, v in inp.items() if k != 'SolidColor'})
 sec('MeasureURL', X=20, Y=OY + 362, W=360, H=24, DefaultValue='',
     Command1='[!SetVariable NewURL """$UserInput$"""]' + act('SaveURL()'), **{**inp, 'FontSize': 9})
 sec('MeasureAppleID', X=20, Y=OY + 362, W=360, H=24, DefaultValue='#AppleID#',
