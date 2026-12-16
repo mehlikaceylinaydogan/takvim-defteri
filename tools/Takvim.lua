@@ -1,5 +1,6 @@
 -- Masaustu takvim: masaustunden Google ya da Apple (iCloud) Takvim'e hizli etkinlik ekleme
 local view = 'mini'
+local zSet = false
 local cat = 1
 local vy, vm
 local sy, sm, sd
@@ -368,6 +369,11 @@ end
 
 -- ---------- views ----------
 function Show(v)
+  -- acik pencere diger widget simgelerinin ustunde dursun (kapatma dugmesi altta kalmasin), kapaninca normale donsun
+  if (v == 'mini') ~= (view == 'mini') or not zSet then
+    SKIN:Bang('!ZPos', v == 'mini' and '0' or '1')
+    zSet = true
+  end
   view = v
   pickOpen = false
   local vis = {mini = {}, add = {Panel = 1, Add = 1}, set = {Panel = 1, Set = 1}}
